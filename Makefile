@@ -26,7 +26,8 @@ lint:
 # Copies the linux binaries into the tracked dist/ so a git clone on the client machine has them.
 dist: build-linux build-integration-test
 	mkdir -p dist
-	cp bin/recsvc-linux-amd64 bin/integration.test dist/
+	cp bin/recsvc-linux-amd64 dist/
+	cp bin/integration.test dist/integration-test-linux-amd64
 
 clean:
 	rm -rf bin
