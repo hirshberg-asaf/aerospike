@@ -23,7 +23,7 @@ lint:
 	go vet ./...
 	go vet -tags integration ./...
 
-# Copies the linux binaries into the tracked dist/ so a git clone on the client machine has them.
+# Collects the linux binaries in dist/ (git-ignored); copy them with scp -J, not git.
 dist: build-linux build-integration-test build-spike
 	mkdir -p dist
 	cp bin/recsvc-linux-amd64 dist/
