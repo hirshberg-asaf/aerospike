@@ -16,6 +16,10 @@ const (
 
 	MaxViews   = 20
 	MaxViewAge = 7 * 24 * time.Hour
+
+	// ReservedIDBase is the start of the ID range used by check, demo, spike and
+	// integration tests. Loaded data must stay far below it.
+	ReservedIDBase int64 = 1 << 62
 )
 
 var (
