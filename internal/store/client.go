@@ -15,6 +15,7 @@ import (
 type Policies struct {
 	Client *as.ClientPolicy
 	Read   *as.BasePolicy
+	Batch  *as.BatchPolicy // BatchGet on items; same total timeout as Read
 	Write  *as.WritePolicy // user and item writes; TTL "never expire"
 	Delete *as.WritePolicy // DurableDelete per config
 	Info   *as.InfoPolicy
@@ -33,6 +34,8 @@ func NewPolicies(cfg *config.Config) *Policies {
 
 	rp := as.NewPolicy()
 	rp.TotalTimeout = time.Duration(cfg.ReadTimeoutMS) * time.Millisecond
+	bp := as.NewBatchPolicy()
+	bp.TotalTimeout = rp.TotalTimeout
 
 	commit := as.COMMIT_ALL
 	if cfg.CommitLevel == "master" {
@@ -47,7 +50,7 @@ func NewPolicies(cfg *config.Config) *Policies {
 	dp := newWrite()
 	dp.DurableDelete = cfg.DurableDelete
 
-	return &Policies{Client: cp, Read: rp, Write: newWrite(), Delete: dp, Info: as.NewInfoPolicy()}
+	return &Policies{Client: cp, Read: rp, Batch: bp, Write: newWrite(), Delete: dp, Info: as.NewInfoPolicy()}
 }
 
 // Effective returns the effective policy values for result files (no addresses, no credentials).
@@ -60,6 +63,7 @@ func (p *Policies) Effective() map[string]any {
 		"limit_conns_to_queue":   p.Client.LimitConnectionsToQueueSize,
 		"commit_level":           fmt.Sprint(p.Write.CommitLevel),
 		"durable_delete":         p.Delete.DurableDelete,
+		"batch_total_timeout_ms": p.Batch.TotalTimeout.Milliseconds(),
 		"read_replica":           fmt.Sprint(p.Read.ReplicaPolicy),
 		"read_mode_ap":           fmt.Sprint(p.Read.ReadModeAP),
 		"max_retries_read":       p.Read.MaxRetries,

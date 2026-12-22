@@ -17,17 +17,18 @@ build-integration-test:
 	$(LINUX) go test -c -trimpath -tags integration -o bin/integration.test ./internal/store
 
 build-spike:
-	$(LINUX) go build -o bin/spike-linux-amd64 ./cmd/spike
+	$(LINUX) go build -trimpath -o bin/spike-linux-amd64 ./cmd/spike
 
 lint:
 	go vet ./...
 	go vet -tags integration ./...
 
 # Copies the linux binaries into the tracked dist/ so a git clone on the client machine has them.
-dist: build-linux build-integration-test
+dist: build-linux build-integration-test build-spike
 	mkdir -p dist
 	cp bin/recsvc-linux-amd64 dist/
 	cp bin/integration.test dist/integration-test-linux-amd64
+	cp bin/spike-linux-amd64 dist/
 
 clean:
 	rm -rf bin
