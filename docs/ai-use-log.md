@@ -61,3 +61,47 @@ Neither of the two "signature note" items is a wrong name; none of the names in 
 step 3 brief turned out to be wrong. The one real consequence for the plan: the plan's
 trim idea works without a count (`RemoveByRankRangeOp` from -20 inverted), but only the
 spike can tell whether it errors on short maps.
+
+## Step 3 spike results (observed on the real cluster, server build 8.2.1.0)
+
+Raw output: `docs/spike-output.txt` (24 PASS, 0 FAIL, 5 INFO, 24 reserved records created
+and deleted, no leftovers). This resolves rows 9, 10, 14, 15 and 17 of the source-check
+table above, which were marked "unverified until spike". Conclusions per operation:
+
+| Operation | Observed | Conclusion for the store layer |
+|---|---|---|
+| Ordered map via `MapPutOp` with `KEY_VALUE_ORDERED` | keys inserted 30,10,20 read back by index as 10,20,30; record was created by the first op | works; use one `MapPolicy` for every put |
+| Remove by value range, nil lower bound | `(nil, 300)` removed 100 and 200 and kept 300; returned `COUNT` was correct | nil lower bound accepted; end bound is exclusive (300 kept). The inclusive begin bound was not exercised at an exact value |
+| Remove by value range, nil upper bound | `(250, nil)` removed 300 and 400 | nil upper bound accepted |
+| Trim to 20, rank range from -20, `NONE\|INVERTED` (s1) | empty map, 5, 20 and 25 entries: no error, kept exactly the highest `min(n,20)` values | **chosen**: one op, no size check needed |
+| Trim with count variant (s1b) | same results as s1 | works, not needed |
+| Trim with size check plus remove (s2) | correct, but 2 round trips at 25 entries | rejected, no fallback needed |
+| Trim on a record that has no `views` bin | no error. Whether it created an empty bin was not inspected | harmless; `AddView` always puts first |
+| Plan's three ops in one `Operate` | 20 existing + 1 new: 20 left, lowest dropped. Cutoff removed the 5 old entries (16 left). An event older than the cutoff was put and removed again (no error, absent). Same item twice: still 20 entries, value updated | the plan's `AddView` design works as specified, atomically on the record |
+| `UPDATE_ONLY` on a missing record | `Operate` and `Put` both return `KEY_NOT_FOUND_ERROR` (code 2), `errors.Is(err, as.ErrKeyNotFound)` is true, no record created | map to `ErrUserNotFound` by result code |
+| `CREATE_ONLY` on an existing record | `KEY_EXISTS_ERROR` (code 5), existing data unchanged | map to `ErrUserExists` by result code |
+| `Put` of only `prefs` | `views` unchanged (7 entries before and after), `prefs` replaced as a whole (old keys gone) | confirmed; never use `REPLACE` |
+| Record TTL with `TTLDontExpire` | the server returns expiration 4294967295 (the "never expire" value), and the writes were accepted | no server TTL change needed for the writes made so far; `nsup`-related namespace settings were not inspected |
+
+### Things the plan did not say (surprises that affect the code)
+
+1. **An ordered map comes back from `Get` as `[]aerospike.MapPair`**, not `map[any]any`.
+   `GetUser` must decode `[]MapPair` (and may also accept `map[any]any`). Values and keys
+   are Go `int`. An emptied map is still returned as an empty `[]MapPair`, not a missing bin.
+2. **`Operate` result shape.** Several ops on one bin return `as.OpResults` with one entry per
+   op, in order, including a `nil` entry for an op whose return type is `NONE`:
+   `{21, 0, nil}` for put (map size), remove-old (`COUNT`), trim (`NONE`). `AddView` does not
+   need the results, so use `NONE` for both removes and ignore the record.
+3. **`BatchGet` returns tags as `[]interface{}`**, not `[]string`. `GetTags` must convert.
+   A missing item is a nil record at its position and the batch itself has no error.
+4. **The rank-range trim does not fail on out-of-range negative ranks** (maps with 0, 5 and
+   20 entries), so the plan's worry about "range larger than the map" did not materialize.
+5. **Not covered by the spike** (do not read it as proven): equal timestamps on different
+   items (rank ties), concurrent `AddView`/`SetPreferences` on one user (step 7), and any
+   latency figure. The spike also ran single-threaded and does not tell whether the 3 ms
+   target holds.
+
+### Decision for step 4
+`AddView` = one `Operate`, `UPDATE_ONLY`: `MapPutOp(mp, "views", item, ts)`,
+`MapRemoveByValueRangeOp("views", nil, cutoffMs, NONE)`,
+`MapRemoveByRankRangeOp("views", -20, NONE|INVERTED)`.

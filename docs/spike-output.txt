@@ -1,0 +1,38 @@
+Raw output of cmd/spike run on the client machine against the real cluster
+(server build 8.2.1.0, 2 nodes, namespace ecom03). Shell prompt lines removed.
+No addresses appear in it.
+
+spike: config: seeds=2-hosts-configured namespace=ecom03 users_set=users items_set=items auth=false durable_delete=true read_timeout_ms=100 write_timeout_ms=200 conn_queue=256 min_conns=64 commit_level=all
+spike: pre-clean: 0 reserved records deleted
+INFO  ordered-create: result shape of 3 puts on one bin: OpResults[3]{int=1, int=2, int=3}
+PASS  ordered-create: inserted keys 30,10,20; keys by index order = [10 20 30] (want [10 20 30])
+INFO  ordered-create: plain Get returns the ordered map bin as Go type []aerospike.MapPair
+PASS  value-range/nil-begin: remove values < 300 (begin=nil, end=300 exclusive): removed count=2, left 2 entries, values 300..400 (want removed=2, first value=300)
+PASS  value-range/nil-end: remove values >= 250 (begin=250, end=nil): removed count=2, left 2 entries, values 100..200 (want removed=2, first value=100)
+INFO  trim/empty-map-state: after clearing the map, Get returns: []aerospike.MapPair
+PASS  trim/s1/size=0: s1 rank-range(-20) INVERTED [1 op]: left 0 entries (want 0 entries, the highest values)
+PASS  trim/s1b/size=0: s1b rank-range-count(-20,20) INVERTED [1 op]: left 0 entries (want 0 entries, the highest values)
+PASS  trim/s2/size=0: s2 size check + remove lowest [1 round trip (no trim needed)]: left 0 entries (want 0 entries, the highest values)
+PASS  trim/s1/size=5: s1 rank-range(-20) INVERTED [1 op]: left 5 entries, values 1000..1004 (want 5 entries, the highest values)
+PASS  trim/s1b/size=5: s1b rank-range-count(-20,20) INVERTED [1 op]: left 5 entries, values 1000..1004 (want 5 entries, the highest values)
+PASS  trim/s2/size=5: s2 size check + remove lowest [1 round trip (no trim needed)]: left 5 entries, values 1000..1004 (want 5 entries, the highest values)
+PASS  trim/s1/size=20: s1 rank-range(-20) INVERTED [1 op]: left 20 entries, values 1000..1019 (want 20 entries, the highest values)
+PASS  trim/s1b/size=20: s1b rank-range-count(-20,20) INVERTED [1 op]: left 20 entries, values 1000..1019 (want 20 entries, the highest values)
+PASS  trim/s2/size=20: s2 size check + remove lowest [1 round trip (no trim needed)]: left 20 entries, values 1000..1019 (want 20 entries, the highest values)
+PASS  trim/s1/size=25: s1 rank-range(-20) INVERTED [1 op]: left 20 entries, values 1005..1024 (want 20 entries, the highest values)
+PASS  trim/s1b/size=25: s1b rank-range-count(-20,20) INVERTED [1 op]: left 20 entries, values 1005..1024 (want 20 entries, the highest values)
+PASS  trim/s2/size=25: s2 size check + remove lowest [2 round trips]: left 20 entries, values 1005..1024 (want 20 entries, the highest values)
+INFO  trim/s1/no-views-bin: rank-range trim on a record with no views bin: no error
+PASS  addview/trim-oldest: 20 existing + 1 new: left 20 entries, values 1001..2000, new present=true, oldest present=false, err=<nil>; op result shape OpResults[3]{int=21, int=0, <nil>=<nil>}
+PASS  addview/age-removal: cutoff 1005 removes values 1000..1004: left 16 entries, values 1005..2000 (want 16 = 20 - 5 + 1), err=<nil>
+PASS  addview/too-old-event: event with ts 500 < cutoff 900: left 20 entries, values 1000..1019, present=false (want absent), err=<nil>
+PASS  addview/dedup: item 5000 re-viewed: left 20 entries, values 1001..3000, its value now 3000 (want 3000), err=<nil>
+PASS  update-only/operate-missing: error=KEY_NOT_FOUND_ERROR (code 2), errors.Is(ErrKeyNotFound)=true, record created=false (want KEY_NOT_FOUND_ERROR, not created)
+PASS  update-only/put-missing: error=KEY_NOT_FOUND_ERROR (code 2), record created=false (want KEY_NOT_FOUND_ERROR, not created)
+PASS  create-only/existing: error=KEY_EXISTS_ERROR (code 5), existing prefs tag still "setup" (want KEY_EXISTS_ERROR, tag "setup")
+PASS  put-prefs-only: views before=7 entries, values 1000..1006, after=7 entries, values 1000..1006; prefs now has 1 key(s) (want views unchanged, prefs replaced by exactly 1 key); views Go type []aerospike.MapPair
+INFO  ttl: record expiration as returned by the server after writes with TTLDontExpire: 4294967295 (client constant 4294967295)
+PASS  batchget/missing: 3 keys, middle one absent: len=3, positional results [record(tags []interface {}), nil, record(tags []interface {})], err=no error (want nil record at position 1, no error)
+
+SUMMARY: 24 PASS, 0 FAIL, 5 INFO
+spike: final clean: 24 reserved records deleted
