@@ -7,9 +7,6 @@ import (
 )
 
 const (
-	SetUsers = "users"
-	SetItems = "items"
-
 	BinPrefs = "prefs"
 	BinViews = "views"
 	BinTags  = "tags"
