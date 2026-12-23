@@ -24,8 +24,8 @@ No record TTL (written with "never expire"). The key digest is used; `SendKey` i
 ## Limitations (phase 1)
 
 - Last write wins per item: an out-of-order event with an older timestamp overwrites a newer timestamp for the same item.
-- Which entries the server keeps among equal timestamps at the trim boundary is not specified and not asserted; the integration test only logs it.
-- Concurrency of `AddView` and `DeleteUser` on one user is checked by an integration test; see `docs/ai-use-log.md` for the outcome once it has been run.
+- Which entries the server keeps among equal timestamps at the trim boundary is not specified and not asserted. Observed once on the cluster: it kept the 20 highest item IDs. The integration test only logs it.
+- Concurrency of `AddView` and `DeleteUser` on one user is checked by an integration test (20 rounds, no resurrected record); see `docs/ai-use-log.md` for how strong that evidence is.
 
 ## Synthetic data sizes (to be calibrated)
 

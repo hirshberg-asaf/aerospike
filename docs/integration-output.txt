@@ -1,0 +1,20 @@
+Output of the integration tests on the client machine against the real cluster
+(server build 8.2.1.0, 2 nodes, AP, RF 2, namespace ecom03), filtered with
+grep for result lines and t.Logf lines. Shell prompt lines removed. No addresses.
+
+--- PASS: TestConnectAndDurableDelete (0.01s)
+--- PASS: TestAddViewKeepsNewestTwenty (0.02s)
+--- PASS: TestSameItemTwiceKeepsLatestTimestamp (0.01s)
+--- PASS: TestViewOlderThanSevenDaysIsNeverReturned (0.01s)
+--- PASS: TestAddViewForMissingUserCreatesNothing (0.01s)
+--- PASS: TestCreateUserTwiceReturnsErrUserExists (0.01s)
+--- PASS: TestAddViewAfterDeleteCreatesNothing (0.01s)
+    aerospike_integration_test.go:344: 800 AddView + 200 SetPreferences on one record in 164ms
+--- PASS: TestConcurrentAddViewAndSetPreferences (0.17s)
+    aerospike_integration_test.go:387: 20 rounds, 0 resurrected records
+--- PASS: TestAddViewRacingDeleteUser (0.11s)
+    aerospike_integration_test.go:407: 25 items with one identical timestamp; the server kept 20 entries: [105 106 107 108 109 110 111 112 113 114 115 116 117 118 119 120 121 122 123 124]
+    aerospike_integration_test.go:408: GetUser returns (client tie-break by ascending item ID): [105 106 107 108 109 110 111 112 113 114 115 116 117 118 119 120 121 122 123 124]
+--- PASS: TestEqualTimestampsAtTrimBoundaryAreLogged (0.02s)
+--- PASS: TestGetTagsWithMissingItem (0.01s)
+PASS

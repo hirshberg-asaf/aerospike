@@ -133,3 +133,28 @@ table above, which were marked "unverified until spike". Conclusions per operati
 - **Status: observed on cluster.** The names `replication-factor`, `strong-consistency` and `storage-engine`, read with the info command `get-config:context=namespace;id=<ns>`, all exist and returned values on both nodes: `replication-factor=2`, `strong-consistency=false`, `storage-engine=device` (source: get-config; the `namespace/<ns>` fallback was not needed). `check` reported "AP (strong-consistency off) with replication factor 2: OK".
 - **What was not done:** the names were still not read from the official docs. Aerospike's docs host was blocked from the development environment, so the verification is the info output of the cluster itself, not the documentation.
 - **Safety kept:** `check` prints a value only if it is a short plain word (`^[A-Za-z0-9_-]{1,32}$`); the three values above passed that filter.
+
+## Step 7 integration results (observed on cluster, server build 8.2.1.0)
+
+Raw output: `docs/integration-output.txt`. All 11 integration tests passed, none skipped.
+(An earlier run on the bastion showed all tests as SKIP because `AS_SEEDS` was unset there;
+it touched nothing and is not evidence of anything.)
+
+| Test | Result |
+|---|---|
+| 25 views added | exactly 20 remain, the newest 20; the server itself holds 20 entries (trim happens on write); prefs untouched |
+| same item twice | one entry, latest timestamp |
+| view older than 7 days | not stored by `AddView`; and an old entry inserted behind the store's back is filtered by `GetUser` |
+| `AddView` / `SetPreferences` on a missing user | `ErrUserNotFound`, no record created |
+| `AddView` after `DeleteUser` | `ErrUserNotFound`, no record created |
+| `CreateUser` twice | `ErrUserExists`, existing prefs unchanged |
+| 16 goroutines x 50 `AddView` (every 7th with an 8-day-old timestamp) + 200 sequential `SetPreferences` + a reader, one record | no errors, prefs equal the last written value, at most 20 views, none older than 7 days on the server, 1000 operations in 164 ms |
+| `AddView` racing `DeleteUser`, 20 rounds, 4 adders each | 0 resurrected records |
+| 25 items with one identical timestamp | **the server kept items 105..124, i.e. dropped the 5 lowest item IDs (100..104)** |
+| `GetTags` with a missing item | empty non-nil slice for it, no error |
+
+### What these results do and do not show
+
+1. **Ties at the trim boundary (observed once, not asserted):** with equal timestamps the server kept the 20 highest item IDs. This is consistent with the map being key-ordered within equal values, but it is one observation of one run, and it is the inverse of the client's read-side tie-break (ascending item ID). It does not matter for correctness today: the server trims to 20 on write, so the client's tie-break only orders entries that were already kept.
+2. **The delete race is weaker evidence than "0 resurrected" suggests.** The test does not count how many `AddView` calls actually landed after the delete (and got `ErrUserNotFound`) versus finished before it. The 20 rounds took about 5 ms each, so some rounds may have ended before the delete ran. The result is consistent with `UPDATE_ONLY` preventing resurrection, but the test does not prove the race window was hit. A counter of rounds in which at least one `AddView` saw `ErrUserNotFound` would make it meaningful.
+3. **The 164 ms figure is a smoke number, not a benchmark:** one process, one record, 17 goroutines, no latency percentiles, no warm-up. It says no timeouts or errors occurred at that concurrency on a hot record, nothing more.
