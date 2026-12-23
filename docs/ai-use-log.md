@@ -113,3 +113,17 @@ table above, which were marked "unverified until spike". Conclusions per operati
 - **(design, found while implementing)** A raw client error prints a node address, and the store returns client errors to callers. Fix: every error leaving `store` is an `*OpError` whose `Error()` text is built with `SafeError` (operation name plus result code only). `Unwrap` still exposes the original for `errors.As` / `ResultCode`. A caller that prints a store error with `%v` can therefore not leak an address.
 - **(design choice, not a plan item)** Tie-break at the read side: equal timestamps are ordered by ascending item ID. The server's choice among equal-timestamp entries at the trim boundary is not known and is deliberately not asserted anywhere; an integration test only logs what the server keeps.
 - **(design choice)** Read-side age boundary: a view exactly `MaxViewAge` old is kept (`ts >= now - 7d`), matching the server's exclusive end bound on the value-range remove that the spike observed.
+
+## Step 7: bug found by the unit tests (client error types)
+
+- **What I assumed (wrong):** every error the client returns is an `*as.AerospikeError`, so `errors.As(err, &ae)` is enough to read the result code (that is what `store.ResultCode` and `SafeError` did in steps 2 to 4).
+- **What the source says (confirmed in source, v8.10.0, `error.go`):** the client has a second concrete type, `constAerospikeError`, behind the sentinels `as.ErrTimeout`, `as.ErrKeyNotFound`, `as.ErrConnectionPoolExhausted` and others. It embeds `AerospikeError` by value, so `errors.As` to `*as.AerospikeError` does not match it, and its code is only reachable through `errors.Is(err, &as.AerospikeError{ResultCode: c})`.
+- **How it showed up:** the new `TestSafeError...` and `TestResultCodeCoversSentinelAndRegularErrors` unit tests failed (`SafeError(as.ErrKeyNotFound)` printed "non-aerospike error"). It was not visible on the cluster because the commands in the spike returned regular `*AerospikeError` values.
+- **Why it matters:** a timeout reported as a sentinel would have been classified as "other" by the benchmark's error classification.
+- **Fix:** `ResultCode` falls back to scanning the result-code range with `errors.Is`; `SafeError` prints the code for both types. Not yet seen on the cluster which paths return sentinels versus regular errors; the integration tests do not force a timeout.
+
+## Step 7: test design notes
+
+- **(design)** "Prefs equal the last written value" in the concurrency test uses ONE sequential `SetPreferences` writer while 16 goroutines add views, because with several concurrent prefs writers "last" is not defined from the client side.
+- **(design)** The race test `AddView` vs `DeleteUser` reports a surviving record as `FINDING:` and fails the test rather than logging quietly.
+- **(design)** The equal-timestamp test only logs which items the server kept (read straight from the bin) and what `GetUser` returns after the client tie-break. Nothing is asserted about the server's choice.

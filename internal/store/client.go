@@ -108,18 +108,36 @@ func SafeError(err error) string {
 	if err == nil {
 		return ""
 	}
-	var ae *as.AerospikeError
-	if errors.As(err, &ae) {
-		return "aerospike result_code=" + ae.ResultCode.String()
+	if rc, ok := ResultCode(err); ok {
+		return "aerospike result_code=" + rc.String()
+	}
+	var ase as.Error
+	if errors.As(err, &ase) {
+		return "aerospike error (result code not classified)"
 	}
 	return fmt.Sprintf("non-aerospike error (%T)", err)
 }
 
 // ResultCode returns the Aerospike result code of err, if it is an Aerospike error.
+//
+// The client has two concrete error types: *as.AerospikeError (what commands
+// return) and a separate sentinel type behind as.ErrTimeout, as.ErrKeyNotFound,
+// as.ErrConnectionPoolExhausted and friends. errors.As to *as.AerospikeError does
+// not match the sentinels, and their code is only reachable through errors.Is,
+// so the fallback scans the code range with errors.Is (error path only).
 func ResultCode(err error) (astypes.ResultCode, bool) {
 	var ae *as.AerospikeError
 	if errors.As(err, &ae) {
 		return ae.ResultCode, true
+	}
+	var ase as.Error
+	if !errors.As(err, &ase) {
+		return 0, false
+	}
+	for c := astypes.ResultCode(-24); c <= 400; c++ {
+		if errors.Is(err, &as.AerospikeError{ResultCode: c}) {
+			return c, true
+		}
 	}
 	return 0, false
 }
