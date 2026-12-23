@@ -16,9 +16,16 @@ type Policies struct {
 	Client *as.ClientPolicy
 	Read   *as.BasePolicy
 	Batch  *as.BatchPolicy // BatchGet on items; same total timeout as Read
-	Write  *as.WritePolicy // user and item writes; TTL "never expire"
-	Delete *as.WritePolicy // DurableDelete per config
-	Info   *as.InfoPolicy
+	Write  *as.WritePolicy // item writes; TTL "never expire", default record-exists action
+	// CreateOnly and UpdateOnly are Write with the record-exists action fixed.
+	// No policy in this package ever uses a replace action.
+	CreateOnly *as.WritePolicy
+	UpdateOnly *as.WritePolicy
+	Delete     *as.WritePolicy // DurableDelete per config
+	// Views is the map policy for every put into the views bin: KEY_VALUE_ORDERED
+	// (the order applies when the map is created by the first put).
+	Views *as.MapPolicy
+	Info  *as.InfoPolicy
 }
 
 // NewPolicies builds the policies from config. Replica and read-mode policies
@@ -41,16 +48,25 @@ func NewPolicies(cfg *config.Config) *Policies {
 	if cfg.CommitLevel == "master" {
 		commit = as.COMMIT_MASTER
 	}
-	newWrite := func() *as.WritePolicy {
+	newWrite := func(action as.RecordExistsAction) *as.WritePolicy {
 		wp := as.NewWritePolicy(0, as.TTLDontExpire)
 		wp.TotalTimeout = time.Duration(cfg.WriteTimeoutMS) * time.Millisecond
 		wp.CommitLevel = commit
+		wp.RecordExistsAction = action
 		return wp
 	}
-	dp := newWrite()
+	dp := newWrite(as.UPDATE)
 	dp.DurableDelete = cfg.DurableDelete
 
-	return &Policies{Client: cp, Read: rp, Batch: bp, Write: newWrite(), Delete: dp, Info: as.NewInfoPolicy()}
+	return &Policies{
+		Client: cp, Read: rp, Batch: bp,
+		Write:      newWrite(as.UPDATE),
+		CreateOnly: newWrite(as.CREATE_ONLY),
+		UpdateOnly: newWrite(as.UPDATE_ONLY),
+		Delete:     dp,
+		Views:      as.NewMapPolicyWithFlags(as.MapOrder.KEY_VALUE_ORDERED, as.MapWriteFlagsDefault),
+		Info:       as.NewInfoPolicy(),
+	}
 }
 
 // Effective returns the effective policy values for result files (no addresses, no credentials).

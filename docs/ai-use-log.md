@@ -105,3 +105,11 @@ table above, which were marked "unverified until spike". Conclusions per operati
 `AddView` = one `Operate`, `UPDATE_ONLY`: `MapPutOp(mp, "views", item, ts)`,
 `MapRemoveByValueRangeOp("views", nil, cutoffMs, NONE)`,
 `MapRemoveByRankRangeOp("views", -20, NONE|INVERTED)`.
+
+## Step 4 store layer: implementation notes
+
+- **(confirmed in source)** `Get` on a missing key returns an `*AerospikeError` with `KEY_NOT_FOUND_ERROR`; `Delete` returns `(existed bool, err)`. The store maps by result code only (`store.ResultCode`), never by message.
+- **(observed on cluster, spike)** The views bin is decoded from `[]aerospike.MapPair`; an emptied map is an empty list; tags come back as `[]interface{}`; the prefs bin comes back as `map[any]any`. `store.DecodeViewMap`, `DecodePrefs` and `DecodeTags` handle exactly these shapes and are pure functions with unit tests.
+- **(design, found while implementing)** A raw client error prints a node address, and the store returns client errors to callers. Fix: every error leaving `store` is an `*OpError` whose `Error()` text is built with `SafeError` (operation name plus result code only). `Unwrap` still exposes the original for `errors.As` / `ResultCode`. A caller that prints a store error with `%v` can therefore not leak an address.
+- **(design choice, not a plan item)** Tie-break at the read side: equal timestamps are ordered by ascending item ID. The server's choice among equal-timestamp entries at the trim boundary is not known and is deliberately not asserted anywhere; an integration test only logs what the server keeps.
+- **(design choice)** Read-side age boundary: a view exactly `MaxViewAge` old is kept (`ts >= now - 7d`), matching the server's exclusive end bound on the value-range remove that the spike observed.
