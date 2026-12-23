@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"strings"
 
@@ -12,8 +13,9 @@ import (
 )
 
 // runCheck connects and prints redacted facts: node count, namespace presence,
-// server build, and whether the cluster accepts a durable delete. It never
-// prints addresses or node names.
+// server build, whether the cluster accepts a durable delete, and the namespace
+// mode (replication factor, strong consistency, storage engine; it fails unless
+// AP mode with RF 2). It never prints addresses or node names.
 func runCheck(args []string) error {
 	cfg, err := config.FromEnv()
 	if err != nil {
@@ -55,7 +57,8 @@ func runCheck(args []string) error {
 		return fmt.Errorf("namespace %q missing on some nodes", cfg.Namespace)
 	}
 
-	return checkDurableDelete(client, pol, cfg)
+	// Both checks always run, so one failure does not hide the other.
+	return errors.Join(checkDurableDelete(client, pol, cfg), checkNamespaceMode(client, pol, cfg.Namespace))
 }
 
 // checkDurableDelete writes one record in the reserved ID range, then deletes it

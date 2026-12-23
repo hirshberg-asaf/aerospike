@@ -127,3 +127,10 @@ table above, which were marked "unverified until spike". Conclusions per operati
 - **(design)** "Prefs equal the last written value" in the concurrency test uses ONE sequential `SetPreferences` writer while 16 goroutines add views, because with several concurrent prefs writers "last" is not defined from the client side.
 - **(design)** The race test `AddView` vs `DeleteUser` reports a surviving record as `FINDING:` and fails the test rather than logging quietly.
 - **(design)** The equal-timestamp test only logs which items the server kept (read straight from the bin) and what `GetUser` returns after the client tie-break. Nothing is asserted about the server's choice.
+
+## `check` addition: namespace mode (setting names NOT verified against the docs)
+
+- **Status: unverified.** The task was to verify the namespace setting names against the official docs or the info output. The docs host (aerospike.com) was blocked by the development sandbox and a retry outside the sandbox was declined by the permission system, so no docs page was read. The info output could not be read either (no database is reachable from the development machine).
+- **Names used (from memory):** `replication-factor`, `strong-consistency`, `storage-engine`, read with the info commands `get-config:context=namespace;id=<ns>` and, as a fallback, `namespace/<ns>`.
+- **How a wrong name will surface:** `check` prints `(not found)` for any key it cannot find, prints the NAMES (never values) of related keys from the response, and fails with "cannot verify RF 2" / "cannot verify AP mode". It prints a value only if it matches `^[A-Za-z0-9_-]{1,32}$`, so nothing address- or path-like can be printed.
+- **To close this entry:** run `recsvc check` on the client machine and replace "unverified" with "observed on cluster" and the real key names.
