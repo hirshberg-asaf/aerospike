@@ -1,0 +1,39 @@
+# Data model (Model A) and known limitations
+
+## Records and bins
+
+| Set | Key | Bin | Type |
+|---|---|---|---|
+| `users` | user ID (int64) | `prefs` | map (string keys), owned by a separate service |
+| `users` | user ID (int64) | `views` | ordered map `item_id -> unix ms`, created `KEY_VALUE_ORDERED` by the first `AddView`; at most 20 entries |
+| `items` | item ID (int64) | `tags` | list of strings (~10) |
+
+No record TTL (written with "never expire"). The key digest is used; `SendKey` is not set.
+
+## Operations
+
+| Operation | Mechanism |
+|---|---|
+| `CreateUser` | `Put` of `prefs` only, `CREATE_ONLY` |
+| `AddView` | one `Operate`, `UPDATE_ONLY`: map put, remove values older than the cutoff, trim to the newest 20 |
+| `SetPreferences` | `Put` of `prefs` only, `UPDATE_ONLY` |
+| `GetUser` | `Get` of `prefs`, `views`; client drops views older than 7 days, sorts newest first (ties: ascending item ID), keeps 20 |
+| `GetTags` | one `BatchGet`; a missing item yields empty tags |
+| `DeleteUser` | `Delete` with durable delete; deleting a missing user is not an error |
+
+## Limitations (phase 1)
+
+- Last write wins per item: an out-of-order event with an older timestamp overwrites a newer timestamp for the same item.
+- Which entries the server keeps among equal timestamps at the trim boundary is not specified and not asserted; the integration test only logs it.
+- Concurrency of `AddView` and `DeleteUser` on one user is checked by an integration test; see `docs/ai-use-log.md` for the outcome once it has been run.
+
+## Synthetic data sizes (to be calibrated)
+
+`internal/synth` generates preferences with a target of about 1.5 KB. The figure
+below is the JSON-encoded length measured on the development machine; it is a
+local proxy, **not** the size the server stores. It will be calibrated against
+server stats (data-used bytes and object count) after the load, and `synth`
+adjusted so a non-active user is about 1.5 to 1.6 KB and an active user about
+2 KB. Until then, treat all sizes as unverified.
+
+- Measured JSON length of generated prefs (average over 200 users): 1547 bytes.
