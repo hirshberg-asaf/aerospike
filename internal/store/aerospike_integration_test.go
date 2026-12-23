@@ -344,47 +344,94 @@ func TestConcurrentAddViewAndSetPreferences(t *testing.T) {
 	t.Logf("%d AddView + %d SetPreferences on one record in %v", viewers*viewsEach, prefsWrites, time.Since(start).Round(time.Millisecond))
 }
 
-// AddView racing DeleteUser on one user. UPDATE_ONLY should make a late view
-// event unable to recreate the record. If a record exists afterwards that is a
-// FINDING, reported as a failure so it cannot be overlooked.
+// AddView racing DeleteUser on one user. The writers are started BEFORE the
+// delete, each is confirmed to be writing, and they keep running after the
+// delete until a grace period has passed. UPDATE_ONLY should make every late
+// view event fail with ErrUserNotFound instead of recreating the record. The
+// test counts those late calls per round; a round with none fails, because then
+// the race window was never hit and the result would prove nothing. A record
+// that exists afterwards is a FINDING and fails the test.
 func TestAddViewRacingDeleteUser(t *testing.T) {
 	e := newEnv(t)
-	const rounds = 20
-	recreated := 0
+	const (
+		rounds           = 20
+		writers          = 4
+		graceAfterDelete = 10 * time.Millisecond
+	)
+	var totalLanded, totalStartedBefore, resurrected int
 	for r := 0; r < rounds; r++ {
 		id := e.createUser(model.Prefs{"r": r})
+		var deleted atomic.Bool                // set once DeleteUser has returned
+		var landed, startedBefore atomic.Int64 // ErrUserNotFound results
+		stop := make(chan struct{})
+		warm := make(chan struct{}, writers) // one signal per writer after its first successful AddView
 		var wg sync.WaitGroup
-		for g := 0; g < 4; g++ {
+		for g := 0; g < writers; g++ {
 			wg.Add(1)
 			go func(g int) {
 				defer wg.Done()
-				for i := 0; i < 300; i++ {
-					err := e.st.AddView(id, int64(g*1000+i), time.Now())
-					if errors.Is(err, model.ErrUserNotFound) {
-						return // the delete landed
+				signalled := false
+				for i := 0; ; i++ {
+					select {
+					case <-stop:
+						return
+					default:
 					}
-					if err != nil {
+					afterDelete := deleted.Load()
+					err := e.st.AddView(id, int64(g*1000+i%100), time.Now())
+					switch {
+					case err == nil:
+						if !signalled {
+							signalled = true
+							warm <- struct{}{}
+						}
+					case errors.Is(err, model.ErrUserNotFound):
+						landed.Add(1)
+						if !afterDelete {
+							startedBefore.Add(1) // the call began before DeleteUser returned
+						}
+					default:
 						t.Errorf("round %d: AddView: %v", r, err)
 						return
 					}
 				}
 			}(g)
 		}
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			time.Sleep(time.Duration(rand.Intn(5000)) * time.Microsecond)
-			if err := e.st.DeleteUser(id); err != nil {
-				t.Errorf("round %d: DeleteUser: %v", r, err)
+		abort := func(msg string) {
+			close(stop)
+			wg.Wait()
+			t.Fatalf("round %d: %s", r, msg)
+		}
+		for g := 0; g < writers; g++ {
+			select {
+			case <-warm:
+			case <-time.After(5 * time.Second):
+				abort("a writer never completed its first AddView")
 			}
-		}()
+		}
+		time.Sleep(time.Duration(rand.Intn(2000)) * time.Microsecond)
+		if err := e.st.DeleteUser(id); err != nil {
+			t.Errorf("round %d: DeleteUser: %v", r, err)
+		}
+		deleted.Store(true)
+		time.Sleep(graceAfterDelete)
+		close(stop)
 		wg.Wait()
+
+		l, sb := int(landed.Load()), int(startedBefore.Load())
+		totalLanded += l
+		totalStartedBefore += sb
+		t.Logf("round %2d: %d AddView calls returned ErrUserNotFound after the delete (%d of them started before DeleteUser returned)", r, l, sb)
+		if l == 0 {
+			t.Errorf("round %d: no AddView call landed after the delete: the race window was never hit", r)
+		}
 		if e.exists(e.cfg.UsersSet, id) {
-			recreated++
+			resurrected++
 			t.Errorf("FINDING: round %d: a record exists after DeleteUser raced AddView", r)
 		}
 	}
-	t.Logf("%d rounds, %d resurrected records", rounds, recreated)
+	t.Logf("total: %d rounds, %d calls landed after the delete (%d of them started before DeleteUser returned), %d resurrected records",
+		rounds, totalLanded, totalStartedBefore, resurrected)
 }
 
 // Equal timestamps on different items at the trim boundary: nothing is asserted

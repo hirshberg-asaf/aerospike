@@ -158,3 +158,13 @@ it touched nothing and is not evidence of anything.)
 1. **Ties at the trim boundary (observed once, not asserted):** with equal timestamps the server kept the 20 highest item IDs. This is consistent with the map being key-ordered within equal values, but it is one observation of one run, and it is the inverse of the client's read-side tie-break (ascending item ID). It does not matter for correctness today: the server trims to 20 on write, so the client's tie-break only orders entries that were already kept.
 2. **The delete race is weaker evidence than "0 resurrected" suggests.** The test does not count how many `AddView` calls actually landed after the delete (and got `ErrUserNotFound`) versus finished before it. The 20 rounds took about 5 ms each, so some rounds may have ended before the delete ran. The result is consistent with `UPDATE_ONLY` preventing resurrection, but the test does not prove the race window was hit. A counter of rounds in which at least one `AddView` saw `ErrUserNotFound` would make it meaningful.
 3. **The 164 ms figure is a smoke number, not a benchmark:** one process, one record, 17 goroutines, no latency percentiles, no warm-up. It says no timeouts or errors occurred at that concurrency on a hot record, nothing more.
+
+## Equal timestamps at the trim boundary: observed once on cluster, not asserted
+
+- **Observation (observed once on cluster, not asserted):** 25 items added with one identical timestamp (items 100 to 124): the server kept the 20 highest item IDs (105..124) and dropped 100 to 104. `GetUser` then returned the same 20, in ascending item-ID order from the client tie-break.
+- **Not a rule:** one run, one record, no assertion in any test. The test only logs it. Nothing in the code relies on it.
+
+## Delete race test strengthened
+
+- **Why:** the first version could not show that an `AddView` ever landed after the delete (each round took about 5 ms and the writers stopped at the first `ErrUserNotFound`).
+- **Now:** 4 writers are started and confirmed to be writing before `DeleteUser`, and keep running for a 10 ms grace period after it returns. Per round the test logs how many `AddView` calls returned `ErrUserNotFound` and how many of those started before `DeleteUser` returned. A round with zero such calls fails the test; a surviving record fails it as a `FINDING`. Not yet run on the cluster.
