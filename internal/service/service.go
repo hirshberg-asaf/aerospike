@@ -8,6 +8,14 @@ import (
 	"github.com/hirshberg-asaf/aerospike/internal/store"
 )
 
+// ProfileReader is the read path as a small interface, so decorators (timing,
+// later a cache) can wrap the service without changing its callers.
+type ProfileReader interface {
+	GetProfile(userID int64, withTags bool) (*model.Profile, error)
+}
+
+var _ ProfileReader = (*ProfileService)(nil)
+
 // ProfileService is the recommendation read path. It depends only on the store
 // interfaces, so a cache decorator or another store plugs in without changes.
 type ProfileService struct {

@@ -168,3 +168,10 @@ it touched nothing and is not evidence of anything.)
 
 - **Why:** the first version could not show that an `AddView` ever landed after the delete (each round took about 5 ms and the writers stopped at the first `ErrUserNotFound`).
 - **Now:** 4 writers are started and confirmed to be writing before `DeleteUser`, and keep running for a 10 ms grace period after it returns. Per round the test logs how many `AddView` calls returned `ErrUserNotFound` and how many of those started before `DeleteUser` returned. A round with zero such calls fails the test; a surviving record fails it as a `FINDING`. Not yet run on the cluster.
+
+## Step 9 metrics: design notes
+
+- **(design)** The recorder keeps ONE HdrHistogram per operation (1 us to 10 s, 3 significant digits) and records the latency of every call, successful or not, plus atomic counters per class (`ok`, `timeout`, `not_found`, `other`). Timeouts therefore appear in the tail percentiles instead of vanishing; a consumer who wants successful-only latency would need a separate histogram, which is not built.
+- **(design)** Classification goes by sentinel errors and result codes (`errors.Is(err, ErrUserNotFound)`, `store.ResultCode`), never by text. It relies on the sentinel fix from step 7: `as.ErrTimeout` and `as.ErrNetTimeout` are the client's sentinel type and are classified as `timeout` (unit-tested). `ErrUserExists` counts as `other`.
+- **(dependency)** `github.com/HdrHistogram/hdrhistogram-go v1.4.0` re-added to `go.mod` (the earlier `go mod tidy` had dropped it because nothing imported it).
+- **(test)** `go test -race ./internal/metrics` passes on the development machine (8 goroutines recording and snapshotting concurrently). Not run on the cluster: the recorder has no cluster dependency; the decorators are first exercised against the real store by `recsvc demo`.

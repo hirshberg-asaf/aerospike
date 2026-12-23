@@ -2,7 +2,10 @@ module github.com/hirshberg-asaf/aerospike
 
 go 1.23.0
 
-require github.com/aerospike/aerospike-client-go/v8 v8.10.0
+require (
+	github.com/HdrHistogram/hdrhistogram-go v1.4.0
+	github.com/aerospike/aerospike-client-go/v8 v8.10.0
+)
 
 require (
 	github.com/kr/pretty v0.3.1 // indirect
