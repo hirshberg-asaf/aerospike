@@ -6,16 +6,17 @@ and one per catalog item (tags) in Aerospike, and serves a profile read as one u
 model and its limits are in `docs/model.md`; every plan assumption that turned out
 wrong or different is in `docs/ai-use-log.md`.
 
-Status: steps 1 to 7 of the plan are done (store, service, synthetic data, tests, and
-`recsvc check`). `demo`, `load`, `bench`, `verify` and `inspect` are not implemented yet.
+Status: steps 1 to 7 and 9 are done and verified on the cluster (store, service, synthetic
+data, tests, `recsvc check`, metrics). `demo`, `verify` and `inspect` are written and unit
+tested but not yet run on the cluster. `load` and `bench` are not implemented yet.
 
 ## Layout
 
-- `cmd/recsvc` the CLI (`check`, `version`; the other subcommands are stubs)
+- `cmd/recsvc` the CLI: `check`, `demo`, `verify`, `inspect`, `version` (`load` and `bench` are stubs)
 - `cmd/spike` the validation spike: a throwaway program that proved the map, rank,
   batch and record-exists behavior against the real cluster before the store layer was
   written. Its output is in `docs/spike-output.txt`, its conclusions in `docs/ai-use-log.md`.
-- `internal/{config,model,store,service,synth}` the application packages
+- `internal/{config,model,store,service,synth,metrics}` the application packages
 
 ## Build and test (on a laptop, no database needed)
 

@@ -18,7 +18,13 @@ func main() {
 	switch os.Args[1] {
 	case "check":
 		err = runCheck(os.Args[2:])
-	case "demo", "load", "bench", "verify", "inspect":
+	case "demo":
+		err = runDemo(os.Args[2:])
+	case "verify":
+		err = runVerify(os.Args[2:])
+	case "inspect":
+		err = runInspect(os.Args[2:])
+	case "load", "bench":
 		err = fmt.Errorf("%q is not implemented yet", os.Args[1])
 	case "version":
 		fmt.Println(gitCommit)

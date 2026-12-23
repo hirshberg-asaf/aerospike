@@ -127,3 +127,51 @@ func Views(userID int64, now time.Time, itemCount int64) []ViewSpec {
 	}
 	return out
 }
+
+// categoricalPrefKeys are the string-valued preferences Prefs generates.
+var categoricalPrefKeys = []string{
+	"language", "currency", "notify_channel", "price_sensitivity", "brand_loyalty", "discovery",
+	"device", "delivery_speed", "eco_preference", "gift_buyer", "size_profile", "contact_window",
+}
+
+// ValidatePrefsStructure checks that p has the structure Prefs generates: 12
+// non-empty string preferences, a brand_affinity list of 20 strings and a
+// category_weights map of 30 entries, and nothing else. It accepts both the
+// in-memory shapes and the shapes the Aerospike client returns (nested maps come
+// back as map[any]any). `recsvc verify` uses it to prove that view writes and
+// preference updates leave the preferences intact.
+func ValidatePrefsStructure(p model.Prefs) error {
+	if p == nil {
+		return fmt.Errorf("prefs missing")
+	}
+	if len(p) != len(categoricalPrefKeys)+2 {
+		return fmt.Errorf("prefs has %d top-level fields, want %d", len(p), len(categoricalPrefKeys)+2)
+	}
+	for _, k := range categoricalPrefKeys {
+		if s, ok := p[k].(string); !ok || s == "" {
+			return fmt.Errorf("pref %q is missing or not a non-empty string", k)
+		}
+	}
+	brands, ok := p["brand_affinity"].([]any)
+	if !ok || len(brands) != 20 {
+		return fmt.Errorf("brand_affinity is missing or not a list of 20")
+	}
+	for _, b := range brands {
+		if _, ok := b.(string); !ok {
+			return fmt.Errorf("brand_affinity has a non-string element")
+		}
+	}
+	switch w := p["category_weights"].(type) {
+	case map[string]any:
+		if len(w) != 30 {
+			return fmt.Errorf("category_weights has %d entries, want 30", len(w))
+		}
+	case map[any]any:
+		if len(w) != 30 {
+			return fmt.Errorf("category_weights has %d entries, want 30", len(w))
+		}
+	default:
+		return fmt.Errorf("category_weights is missing or not a map")
+	}
+	return nil
+}

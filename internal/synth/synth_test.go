@@ -77,3 +77,40 @@ func TestViewsCappedByCatalogSize(t *testing.T) {
 		t.Fatalf("got %d views for a 3-item catalog", len(v))
 	}
 }
+
+func TestValidatePrefsStructure(t *testing.T) {
+	good := Prefs(5)
+	if err := ValidatePrefsStructure(good); err != nil {
+		t.Fatalf("generated prefs rejected: %v", err)
+	}
+	// the shape the Aerospike client returns for nested maps
+	rt := model.Prefs{}
+	for k, v := range good {
+		if m, ok := v.(map[string]any); ok {
+			mm := map[any]any{}
+			for kk, vv := range m {
+				mm[kk] = vv
+			}
+			rt[k] = mm
+		} else {
+			rt[k] = v
+		}
+	}
+	if err := ValidatePrefsStructure(rt); err != nil {
+		t.Errorf("round-tripped shape rejected: %v", err)
+	}
+	bad := map[string]model.Prefs{
+		"nil":             nil,
+		"replaced by c=3": {"c": 3},
+		"extra field":     func() model.Prefs { p := Prefs(5); p["x"] = 1; return p }(),
+		"missing pref":    func() model.Prefs { p := Prefs(5); delete(p, "language"); return p }(),
+		"empty pref":      func() model.Prefs { p := Prefs(5); p["language"] = ""; return p }(),
+		"short brands":    func() model.Prefs { p := Prefs(5); p["brand_affinity"] = []any{"a"}; return p }(),
+		"short weights":   func() model.Prefs { p := Prefs(5); p["category_weights"] = map[string]any{"a": 1}; return p }(),
+	}
+	for name, p := range bad {
+		if err := ValidatePrefsStructure(p); err == nil {
+			t.Errorf("%s: accepted", name)
+		}
+	}
+}
