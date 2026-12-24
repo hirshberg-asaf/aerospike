@@ -7,17 +7,17 @@ model and its limits are in `docs/model.md`; every plan assumption that turned o
 wrong or different is in `docs/ai-use-log.md`.
 
 Status: steps 1 to 7 and 9, and `recsvc demo`, are done and verified on the cluster (store,
-service, synthetic data, tests, `recsvc check`, metrics, the 13-step demo). `verify` and
-`inspect` are written and unit tested but need loaded users to run. `load` and `bench` are
-not implemented yet.
+service, synthetic data, tests, `recsvc check`, metrics, the 13-step demo). `load`, `bench`,
+`verify` and `inspect` are written and unit tested (including `-race`) but not yet run on the
+cluster; `docs/runbook.md` has the run order.
 
 ## Layout
 
-- `cmd/recsvc` the CLI: `check`, `demo`, `verify`, `inspect`, `version` (`load` and `bench` are stubs)
+- `cmd/recsvc` the CLI: `check`, `demo`, `load`, `bench`, `verify`, `inspect`, `version`
 - `cmd/spike` the validation spike: a throwaway program that proved the map, rank,
   batch and record-exists behavior against the real cluster before the store layer was
   written. Its output is in `docs/spike-output.txt`, its conclusions in `docs/ai-use-log.md`.
-- `internal/{config,model,store,service,synth,metrics}` the application packages
+- `internal/{config,model,store,service,synth,metrics,loader,bench}` the application packages
 
 ## Build and test (on a laptop, no database needed)
 
@@ -33,3 +33,17 @@ only: copy `config/example.env` to `.env`, fill in the seed hosts by hand, then
 No hostnames, addresses, keys or credentials in code, logs, results or docs. Errors are
 printed through `store.SafeError` or `store.OpError` only, because the client's own error
 text contains node addresses.
+
+## Benchmark caveats (read before quoting a number)
+
+- The runner is **closed loop**: each worker has one outstanding call. When the system is
+  overloaded a closed loop under-reports latency (coordinated omission). An open-loop,
+  fixed-rate mode is a later-phase item.
+- **Check the client before blaming the servers.** Every result file has a `client_saturation`
+  section (process CPU time divided by wall time and cores). If it is high, the client may be the
+  limit; a note is added above 70%.
+- A run measures ONE operation at a time. It does not reproduce the customer's mixed peak
+  (10K reads/s, 15K view writes/s, about 1K preference updates/s) and says nothing about the 3 ms
+  p99 target at peak.
+- Server-side metrics are not collected by the tool: use the monitoring dashboards and the start and
+  end timestamps in the result file.
