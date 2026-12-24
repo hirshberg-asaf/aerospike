@@ -6,9 +6,10 @@ and one per catalog item (tags) in Aerospike, and serves a profile read as one u
 model and its limits are in `docs/model.md`; every plan assumption that turned out
 wrong or different is in `docs/ai-use-log.md`.
 
-Status: steps 1 to 7 and 9 are done and verified on the cluster (store, service, synthetic
-data, tests, `recsvc check`, metrics). `demo`, `verify` and `inspect` are written and unit
-tested but not yet run on the cluster. `load` and `bench` are not implemented yet.
+Status: steps 1 to 7 and 9, and `recsvc demo`, are done and verified on the cluster (store,
+service, synthetic data, tests, `recsvc check`, metrics, the 13-step demo). `verify` and
+`inspect` are written and unit tested but need loaded users to run. `load` and `bench` are
+not implemented yet.
 
 ## Layout
 

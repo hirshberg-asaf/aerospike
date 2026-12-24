@@ -1,0 +1,59 @@
+Output on the client machine against the real cluster (server build 8.2.1.0, 2 nodes, AP,
+RF 2, namespace ecom03), binaries built from commit ae7e37f (checked by sha256 and by
+`recsvc version`). Shell prompt lines removed. No addresses.
+
+=== ./integration-test-linux-amd64 -test.v -test.run '^TestAddViewRacingDeleteUser$' (filtered) ===
+    round  0: 409 AddView calls returned ErrUserNotFound after the delete (4 of them started before DeleteUser returned)
+    round  1: 195 AddView calls returned ErrUserNotFound after the delete (10 of them started before DeleteUser returned)
+    round  2: 175 AddView calls returned ErrUserNotFound after the delete (6 of them started before DeleteUser returned)
+    round  3: 203 AddView calls returned ErrUserNotFound after the delete (7 of them started before DeleteUser returned)
+    round  4: 365 AddView calls returned ErrUserNotFound after the delete (5 of them started before DeleteUser returned)
+    round  5: 383 AddView calls returned ErrUserNotFound after the delete (4 of them started before DeleteUser returned)
+    round  6: 321 AddView calls returned ErrUserNotFound after the delete (4 of them started before DeleteUser returned)
+    round  7: 205 AddView calls returned ErrUserNotFound after the delete (5 of them started before DeleteUser returned)
+    round  8: 356 AddView calls returned ErrUserNotFound after the delete (7 of them started before DeleteUser returned)
+    round  9: 240 AddView calls returned ErrUserNotFound after the delete (8 of them started before DeleteUser returned)
+    round 10: 243 AddView calls returned ErrUserNotFound after the delete (6 of them started before DeleteUser returned)
+    round 11: 162 AddView calls returned ErrUserNotFound after the delete (5 of them started before DeleteUser returned)
+    round 12: 225 AddView calls returned ErrUserNotFound after the delete (7 of them started before DeleteUser returned)
+    round 13: 271 AddView calls returned ErrUserNotFound after the delete (4 of them started before DeleteUser returned)
+    round 14: 249 AddView calls returned ErrUserNotFound after the delete (3 of them started before DeleteUser returned)
+    round 15: 266 AddView calls returned ErrUserNotFound after the delete (4 of them started before DeleteUser returned)
+    round 16: 188 AddView calls returned ErrUserNotFound after the delete (8 of them started before DeleteUser returned)
+    round 17: 227 AddView calls returned ErrUserNotFound after the delete (4 of them started before DeleteUser returned)
+    round 18: 259 AddView calls returned ErrUserNotFound after the delete (3 of them started before DeleteUser returned)
+    round 19: 340 AddView calls returned ErrUserNotFound after the delete (7 of them started before DeleteUser returned)
+    total: 20 rounds, 5282 calls landed after the delete (111 of them started before DeleteUser returned), 0 resurrected records
+--- PASS: TestAddViewRacingDeleteUser (0.29s)
+PASS
+
+=== ./recsvc-linux-amd64 demo ===
+demo: config: seeds=2-hosts-configured namespace=ecom03 users_set=users items_set=items auth=false durable_delete=true read_timeout_ms=100 write_timeout_ms=200 conn_queue=256 min_conns=64 commit_level=all
+demo: pre-clean: 0 reserved records deleted
+PASS  create a user with synthetic preferences; they read back with the same structure
+PASS  creating the same user again fails with ErrUserExists
+PASS  put tags for 30 catalog items
+PASS  add 5 views; GetProfile returns them newest first with the catalog tags merged
+PASS  GetProfile with withTags=false returns the views without tags
+PASS  a viewed item with no catalog record has empty tags and is not an error
+PASS  add 25 distinct views: exactly 20 remain, the newest
+PASS  the same item viewed twice: one entry with the latest timestamp
+PASS  a view older than 7 days is not returned
+PASS  SetPreferences replaces the preferences and leaves the views alone
+PASS  AddView for a user that does not exist returns ErrUserNotFound and creates no record
+PASS  delete a user (durable delete configured=true); a later AddView creates no record
+PASS  deleting a user that does not exist is not an error
+
+latency of the demo's own calls (functional run, not a benchmark):
+operation         count      ok timeout not_found  other   p50(us)   p90(us)   p99(us) p99.9(us)   max(us)
+add_view             40      38       0         2      0       488       579       701       701       701
+create_user           7       6       0         0      1       486       559       597       597       597
+delete_user           2       2       0         0      0       268       487       487       487       487
+profile_total         4       3       0         1      0       298       961       961       961       961
+put_item_tags        30      30       0         0      0       537       618       659       659       659
+set_pref              1       1       0         0      0       730       730       730       730       730
+tags_batch            2       2       0         0      0       354       786       786       786       786
+user_get              9       8       0         1      0       312       421       469       469       469
+
+demo: 13 PASS, 0 FAIL
+demo: final clean: 35 reserved records deleted
