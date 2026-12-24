@@ -8,8 +8,9 @@ wrong or different is in `docs/ai-use-log.md`.
 
 Status: steps 1 to 7 and 9, and `recsvc demo`, are done and verified on the cluster (store,
 service, synthetic data, tests, `recsvc check`, metrics, the 13-step demo). `load`, `bench`,
-`verify` and `inspect` are written and unit tested (including `-race`) but not yet run on the
-cluster; `docs/runbook.md` has the run order.
+`verify` and `inspect` have been run on the cluster with a 10,000-user / 2,000-item data set
+(`docs/load-and-bench-output.txt`); the 1,000,000-user load has not been run yet.
+`docs/runbook.md` has the run order.
 
 ## Layout
 

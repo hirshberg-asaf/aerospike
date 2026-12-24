@@ -1,0 +1,84 @@
+Output on the client machine against the real cluster (server build 8.2.1.0, 2 nodes, AP,
+RF 2, namespace ecom03, storage-engine device), binary recsvc 96cf752 (checked by sha256 and
+`recsvc version`). Shell prompt lines removed; the `inspect` dump is shortened to its header
+lines. No addresses. NOTE: in the bench interval lines below, the first "[measure 5.0s]" interval
+of each run also contains the 3 s warmup: a labelling defect in 96cf752, fixed afterwards.
+
+=== recsvc load --users 10000 --items 2000 --truncate --yes ===
+load: --truncate will EMPTY namespace "ecom03": sets "users" and "items" (every record in them is deleted)
+load: config: seeds=2-hosts-configured namespace=ecom03 users_set=users items_set=items auth=false durable_delete=true read_timeout_ms=100 write_timeout_ms=200 conn_queue=256 min_conns=64 commit_level=all
+load: truncate requested for both sets
+load: 10000 users (1000 active, with views), 2000 items, 64 workers
+load: done in 146ms: 10000 users, 2000 items, 12363 views written, 0 errors
+load: 68489 users/s, 13698 items/s, 82187 writes/s
+operation         count      ok timeout not_found  other   p50(us)   p90(us)   p99(us) p99.9(us)   max(us)
+load_item          2000    2000       0         0      0       448      1257      4595      5463      7231
+load_user         10000   10000       0         0      0       552      1384      4047      8123     10575
+load: server object count of set "users" (10000 records written):
+  node 1/2: objects=10000 tombstones=42 data_used_bytes=14980032
+  node 2/2: objects=10000 tombstones=39 data_used_bytes=14979888
+  sum over nodes: 20000, matches the 10000 records written x replication factor 2 (the counter counts every stored copy)
+load: server object count of set "items" (2000 records written):
+  node 1/2: objects=2000 tombstones=28 data_used_bytes=353344
+  node 2/2: objects=2000 tombstones=28 data_used_bytes=353344
+  sum over nodes: 4000, matches the 2000 records written x replication factor 2 (the counter counts every stored copy)
+load: result written to results/load-20261224T091112Z.json
+
+=== recsvc verify --users 10000 --sample 1000 ===
+verify: checking 1000 of 10000 users (seed 1, 8 readers)
+verify: checked 1000 users in 44ms
+  records missing:              0
+  users with a violation:       0
+INFO  users holding stored views older than 7 days (retention is enforced on write and read, so this is expected for users not written to since): 0, oldest 0s
+PASS  all invariants hold on the sample
+
+=== recsvc inspect --user 0 --tags (header lines only) ===
+user 0: generation=1 expiration=never expires
+prefs (14 top-level fields):
+views as stored (16 entries, newest first):   (newest 57m old, oldest about 160h old, tags: 10 per item)
+
+=== recsvc bench ... --users 10000 --active-users 1000 --items 2000 --concurrency 16 --duration 15s --warmup 3s ===
+--- read (tags=true)
+[measure    5.0s] ops/s=24317 p99=1236us errors=0
+[measure   10.0s] ops/s=19873 p99=1437us errors=0
+[measure   15.0s] ops/s=19880 p99=1438us errors=0
+operation         count      ok timeout not_found  other   p50(us)   p90(us)   p99(us) p99.9(us)   max(us)
+profile_total    307466  307466       0         0      0       733      1101      1419      1657      2243
+tags_batch       307464  307464       0         0      0       506       815      1137      1368      1851
+user_get         307450  307450       0         0      0       193       371       583       925      1394
+bench: 307466 calls in 15.0s: 20498 ok/s; timeout=0 not_found=0 other=0
+bench: client CPU 64.8s, utilization 54% of 8 cores
+bench: PASS: 0 of 307466 calls failed (0.00%), within the 1% allowed
+--- read (tags=false)
+[measure    5.0s] ops/s=82532 p99=444us errors=0
+[measure   10.0s] ops/s=75090 p99=507us errors=0
+[measure   15.0s] ops/s=72770 p99=518us errors=0
+profile_total   1123355 1123355       0         0      0       190       349       508       702      8171
+user_get        1123349 1123349       0         0      0       189       348       506       701      8167
+bench: 1123355 calls in 15.0s: 74891 ok/s; timeout=0 not_found=0 other=0
+bench: client CPU 64.5s, utilization 54% of 8 cores
+bench: PASS: 0 of 1123355 calls failed (0.00%), within the 1% allowed
+--- add_view
+[measure    5.0s] ops/s=41882 p99=764us errors=0
+[measure   10.0s] ops/s=41579 p99=761us errors=0
+[measure   15.0s] ops/s=41869 p99=756us errors=0
+add_view         625440  625440       0         0      0       358       540       758       955      7587
+bench: 625440 calls in 15.0s: 41696 ok/s; timeout=0 not_found=0 other=0
+bench: client CPU 18.5s, utilization 15% of 8 cores
+bench: PASS: 0 of 625440 calls failed (0.00%), within the 1% allowed
+--- set_pref
+[measure    5.0s] ops/s=39017 p99=809us errors=0
+[measure   10.0s] ops/s=39232 p99=823us errors=0
+[measure   15.0s] ops/s=40433 p99=785us errors=0
+set_pref         589735  589735       0         0      0       377       577       809      1013      2323
+bench: 589735 calls in 15.0s: 39316 ok/s; timeout=0 not_found=0 other=0
+bench: client CPU 19.9s, utilization 17% of 8 cores
+bench: PASS: 0 of 589735 calls failed (0.00%), within the 1% allowed
+
+=== recsvc verify --users 10000 --sample 1000 (after the two write runs) ===
+verify: checking 1000 of 10000 users (seed 1, 8 readers)
+verify: checked 1000 users in 38ms
+  records missing:              0
+  users with a violation:       0
+INFO  users holding stored views older than 7 days (...): 0, oldest 0s
+PASS  all invariants hold on the sample
