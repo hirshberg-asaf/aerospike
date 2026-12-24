@@ -76,3 +76,26 @@ Read runs first (on the freshly loaded data), then the write runs, then the chec
 
 Optional second pass at a higher concurrency (the connection queue allows up to 256): repeat with
 `--concurrency 64`. Run long jobs inside `screen`. Copy `results/*.json` back with `scp -J`.
+
+## 6. Mixed open-loop run: the customer's peak, then 1.5 times the peak
+
+An open-loop run issues requests on a fixed schedule instead of waiting for the previous one, and measures every
+latency from the scheduled start. `--op mixed` runs three streams at once, each on active users only:
+read with tags 10,000/s, `add_view` 15,000/s, `set_pref` 1,000/s. It fails (exit status 1, the JSON is still
+written) if any stream achieves less than 95% of its target or more than 1% of the calls fail.
+
+    COMMON="--op mixed --users 1000000 --active-users 100000 --items 200000 --duration 60s --warmup 10s"
+    ./recsvc-linux-amd64 bench $COMMON                 # the peak: 10,000 / 15,000 / 1,000 per second
+    ./recsvc-linux-amd64 bench $COMMON --scale 1.5     # 1.5 x: 15,000 / 22,500 / 1,500 per second
+    ./recsvc-linux-amd64 verify --users 1000000 --sample 5000
+    ./recsvc-linux-amd64 stats
+
+Rates can also be set stream by stream: `--read-rate`, `--add-view-rate`, `--set-pref-rate` (requests per second),
+and `--scale` multiplies them. `--max-inflight` (default AS_CONN_QUEUE_SIZE) caps the requests in flight; slots that
+cannot be issued are dropped and counted. A single operation at a fixed rate: `--op read --rate 5000`.
+
+What to read in the output and in the JSON: per stream the achieved rate against the target, the latency FROM THE
+SCHEDULED START (`open_loop.streams[].latency_from_scheduled_start_us`, the one to compare with the 3 ms target),
+the service time and the issue delay (how late the generator itself was), dropped and late slots, and `host_cpu`
+(steal and idle) with `nproc` and `gomaxprocs`. If a run fails because a stream is below 95%, the reason names the
+stream; at 1.5 x that is information about the limit, not necessarily a defect.

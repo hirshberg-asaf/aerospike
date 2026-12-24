@@ -39,9 +39,11 @@ text contains node addresses.
 
 ## Benchmark caveats (read before quoting a number)
 
-- The runner is **closed loop**: each worker has one outstanding call. When the system is
-  overloaded a closed loop under-reports latency (coordinated omission). An open-loop,
-  fixed-rate mode is a later-phase item.
+- The default runner is **closed loop**: each worker has one outstanding call. When the system is
+  overloaded a closed loop under-reports latency (coordinated omission). For a fixed request rate use the
+  **open-loop** mode (`--op mixed` for the customer's peak mix, or `--rate N` for one operation): requests
+  are issued on a schedule and every latency is measured from the scheduled start, so queueing is counted.
+  See `docs/runbook.md` section 6.
 - **Check the client before blaming the servers.** Every result file has a `client_saturation`
   section (process CPU time divided by wall time and cores). If it is high, the client may be the
   limit; a note is added above 70%.

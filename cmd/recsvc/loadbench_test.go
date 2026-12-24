@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -134,5 +135,159 @@ func TestBytesPerRecord(t *testing.T) {
 	}
 	if line := nodeStatLine(map[string]string{"objects": "2"}); !strings.Contains(line, "data_used_bytes=n/a") || strings.Contains(line, "bytes/record") {
 		t.Error(line)
+	}
+}
+
+func TestParseOpenLoopFlags(t *testing.T) {
+	// mixed: the customer's peak by default
+	f, err := parseBenchFlags([]string{"--op", "mixed", "--users", "1000000", "--active-users", "100000", "--items", "200000"})
+	if err != nil || !f.openLoop || f.rates["read"] != 10000 || f.rates["add_view"] != 15000 || f.rates["set_pref"] != 1000 || !f.tags {
+		t.Fatalf("%+v, %v", f, err)
+	}
+	// 1.5 x the peak
+	f, err = parseBenchFlags([]string{"--op", "mixed", "--users", "1000", "--scale", "1.5"})
+	if err != nil || f.rates["read"] != 15000 || f.rates["add_view"] != 22500 || f.rates["set_pref"] != 1500 {
+		t.Fatalf("scale: %+v, %v", f, err)
+	}
+	// explicit rates (and scale on top of them)
+	f, err = parseBenchFlags([]string{"--op", "mixed", "--users", "1000", "--read-rate", "4000", "--add-view-rate", "6000", "--set-pref-rate", "200", "--scale", "2"})
+	if err != nil || f.rates["read"] != 8000 || f.rates["add_view"] != 12000 || f.rates["set_pref"] != 400 {
+		t.Fatalf("explicit: %+v, %v", f, err)
+	}
+	// a single operation at a fixed rate
+	f, err = parseBenchFlags([]string{"--op", "read", "--users", "1000", "--rate", "5000", "--tags=false"})
+	if err != nil || !f.openLoop || f.rates["read"] != 5000 || f.tags {
+		t.Fatalf("single: %+v, %v", f, err)
+	}
+	// closed loop is untouched
+	if f, err := parseBenchFlags([]string{"--op", "read", "--users", "1000"}); err != nil || f.openLoop || f.concurrency != 16 {
+		t.Fatalf("closed loop: %+v, %v", f, err)
+	}
+	bad := map[string][]string{
+		"rate with mixed":                {"--op", "mixed", "--users", "10", "--rate", "5"},
+		"concurrency with mixed":         {"--op", "mixed", "--users", "10", "--concurrency", "8"},
+		"concurrency with rate":          {"--op", "read", "--users", "10", "--rate", "5", "--concurrency", "8"},
+		"mixed without tags":             {"--op", "mixed", "--users", "10", "--tags=false"},
+		"stream rate on a plain op":      {"--op", "read", "--users", "10", "--read-rate", "5"},
+		"stream rate on a plain open op": {"--op", "read", "--users", "10", "--rate", "5", "--add-view-rate", "5"},
+		"scale on a closed loop":         {"--op", "read", "--users", "10", "--scale", "2"},
+		"max-inflight on a closed loop":  {"--op", "read", "--users", "10", "--max-inflight", "5"},
+		"late-after on a closed loop":    {"--op", "read", "--users", "10", "--late-after", "2ms"},
+		"zero scale":                     {"--op", "mixed", "--users", "10", "--scale", "0"},
+		"zero stream rate":               {"--op", "mixed", "--users", "10", "--set-pref-rate", "0"},
+		"negative rate":                  {"--op", "read", "--users", "10", "--rate", "-3"},
+	}
+	for name, args := range bad {
+		if _, err := parseBenchFlags(args); err == nil {
+			t.Errorf("%s: accepted", name)
+		}
+	}
+}
+
+func openFixture(t *testing.T) *store.Memory {
+	t.Helper()
+	m := store.NewMemory(store.SystemClock{})
+	if _, err := loader.Run(loader.Options{Users: 500, Items: 200, ActiveFraction: 0.2, Workers: 4}, m); err != nil {
+		t.Fatal(err)
+	}
+	return m
+}
+
+// The whole open-loop path on the fake: three streams at low rates, all reached.
+func TestExecuteMixedOpenLoopOnTheFake(t *testing.T) {
+	m := openFixture(t)
+	f, err := parseBenchFlags([]string{"--op", "mixed", "--users", "500", "--items", "200",
+		"--read-rate", "400", "--add-view-rate", "600", "--set-pref-rate", "100",
+		"--duration", "500ms", "--warmup", "100ms", "--max-inflight", "64"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	res, out, err := executeBench(f, benchDeps{users: m, tags: m, policies: map[string]any{"commit_level": "COMMIT_ALL"}, configInfo: "seeds=2-hosts-configured", durableDelete: true, connQueue: 256})
+	if err != nil || out != nil {
+		t.Fatalf("err=%v out=%v", err, out)
+	}
+	if !res.Verdict.Passed || res.OpenLoop == nil || len(res.OpenLoop.Streams) != 3 || res.Run.Mode != "open_loop" || res.Run.Concurrency != 0 {
+		t.Fatalf("%+v", res.Verdict)
+	}
+	want := map[string]float64{"read": 400, "add_view": 600, "set_pref": 100}
+	for _, s := range res.OpenLoop.Streams {
+		if s.TargetPerSec != want[s.Name] || s.FractionTarget < 0.95 || s.Dropped != 0 || s.OK == 0 || s.FromScheduledStart.Count != s.Calls {
+			t.Errorf("%s: %+v", s.Name, s)
+		}
+	}
+	if res.Throughput.PrimaryMetric != "mixed" || res.Throughput.OKPerSec < 1000 {
+		t.Errorf("throughput: %+v", res.Throughput)
+	}
+	names := map[string]bool{}
+	for _, l := range res.Latency {
+		names[l.Name] = true
+	}
+	for _, n := range []string{"profile_total", "user_get", "tags_batch", "add_view", "set_pref"} {
+		if !names[n] {
+			t.Errorf("the decorators' step %s is missing from latency_us", n)
+		}
+	}
+	notes, _ := json.Marshal(res.Notes)
+	if !strings.Contains(string(notes), "SCHEDULED start") || !strings.Contains(string(notes), "no coordinated omission") {
+		t.Errorf("notes: %s", notes)
+	}
+	raw, _ := json.Marshal(res)
+	if regexp.MustCompile(`\d+\.\d+\.\d+\.\d+|[A-Za-z0-9-]+:\d{4,5}`).Match(raw) {
+		t.Error("address-like text in the open-loop result")
+	}
+	text := formatOpenSummary(res)
+	for _, w := range []string{"stream", "achieved/s", "read", "add_view", "set_pref", "SCHEDULED start", "dropped slots 0"} {
+		if !strings.Contains(text, w) {
+			t.Errorf("summary lacks %q:\n%s", w, text)
+		}
+	}
+	if line := formatHostLine(res); !strings.Contains(line, "nproc=") || !strings.Contains(line, "GOMAXPROCS=") {
+		t.Errorf("host line: %s", line)
+	}
+}
+
+// An impossible rate: slots are dropped, the run fails and the reason says which stream.
+func TestExecuteMixedFailsClearlyBelowNinetyFivePercent(t *testing.T) {
+	m := openFixture(t)
+	f, err := parseBenchFlags([]string{"--op", "mixed", "--users", "500", "--items", "200",
+		"--read-rate", "50", "--add-view-rate", "3000000", "--set-pref-rate", "50",
+		"--duration", "300ms", "--warmup", "0s", "--max-inflight", "4"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	res, _, err := executeBench(f, benchDeps{users: m, tags: m, durableDelete: true, connQueue: 256})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Verdict.Passed || res.OpenLoop.DroppedTotal == 0 {
+		t.Fatalf("a 3,000,000/s stream on a 4-request cap must fail: %+v dropped=%d", res.Verdict, res.OpenLoop.DroppedTotal)
+	}
+	for _, w := range []string{"stream add_view", "target", "below the 95% required", "dropped"} {
+		if !strings.Contains(res.Verdict.Reason, w) {
+			t.Errorf("reason lacks %q: %s", w, res.Verdict.Reason)
+		}
+	}
+	failed := map[string]bool{}
+	for _, c := range res.Verdict.RateChecks {
+		failed[c.Stream] = !c.Passed
+	}
+	if !failed["add_view"] {
+		t.Errorf("rate checks: %+v", res.Verdict.RateChecks)
+	}
+}
+
+func TestExecuteSingleOpAtAFixedRate(t *testing.T) {
+	m := openFixture(t)
+	f, _ := parseBenchFlags([]string{"--op", "set_pref", "--users", "500", "--rate", "500", "--duration", "400ms", "--warmup", "0s", "--max-inflight", "32"})
+	res, _, err := executeBench(f, benchDeps{users: m, tags: m, durableDelete: true})
+	if err != nil || !res.Verdict.Passed || len(res.OpenLoop.Streams) != 1 || res.OpenLoop.Streams[0].Name != "set_pref" {
+		t.Fatalf("%v %+v", err, res)
+	}
+}
+
+func TestSortedKeys(t *testing.T) {
+	got := strings.Join(sortedKeys(map[string]float64{"zeta": 1, "set_pref": 1, "read": 1, "alpha": 1, "add_view": 1}), ",")
+	if got != "read,add_view,set_pref,alpha,zeta" {
+		t.Fatal(got)
 	}
 }
