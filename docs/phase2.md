@@ -12,8 +12,10 @@
 Limits: single 60 s runs, 100,000 active users, no repetition, no 10M-user data set.
 
 ## Suggested next experiments (not run)
-0. Repeat the 1.5 x run WITHOUT `--create-rate` and `--delete-rate` now (same cluster state) to separate the state of the
-   cluster from the new streams; and run `recsvc stats` tomorrow to see whether the 637,458 tombstones have gone.
+0. DONE (third 1.5 x run, `docs/mixed-1.5x-rerun-output.txt`): without the create and delete streams the read p99 is 3.33 ms,
+   close to the 3.48 ms WITH them; so the new streams are not the cause. The read p99 at 1.5 x is 3.1 to 3.5 ms in three runs.
+   Still open: run `recsvc stats` tomorrow to see whether the 637,458 tombstones have gone; and what the stalls at 1.5 x are
+   (one stall of about 6 ms with 99 dropped slots in the third run; all three 1.5 x runs have one).
 1. Repeat the 1.5 x run two or three times to see the spread of the read p99 around 3 ms.
 2. Find the knee: `--scale 1.25`, `1.75`, `2.0`; the 95% rule and the dropped slots show where the system gives up.
 3. Isolate the interference of the writes with the reads: `--op read --rate 10000` and `--op read --rate 15000` alone, with the
