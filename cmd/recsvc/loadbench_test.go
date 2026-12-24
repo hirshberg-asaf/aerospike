@@ -437,3 +437,25 @@ func TestExecuteMixedWithCreateAndDeleteStreams(t *testing.T) {
 		}
 	}
 }
+
+func TestBytesPerRecordNetOfTombstones(t *testing.T) {
+	// the figures observed on the cluster after the create and delete runs
+	m := map[string]string{"objects": "1000000", "tombstones": "637458", "data_used_bytes": "2299485680"}
+	net, tomb, ok := bytesPerRecordNet(m)
+	if !ok || tomb != 637458 || net < 2268.88 || net > 2268.90 {
+		t.Fatalf("net %.3f tombstones %d ok %t", net, tomb, ok)
+	}
+	line := nodeStatLine(m)
+	if !strings.Contains(line, "bytes/record=2299.5") || !strings.Contains(line, "(2268.9 without the 637458 tombstones at 48 bytes each)") {
+		t.Errorf("line: %s", line)
+	}
+	// nothing to take out: the line is as before
+	if line := nodeStatLine(map[string]string{"objects": "2", "tombstones": "0", "data_used_bytes": "10"}); strings.Contains(line, "without") || !strings.Contains(line, "bytes/record=5.0") {
+		t.Errorf("no tombstones: %s", line)
+	}
+	for _, bad := range []map[string]string{{}, {"objects": "5", "data_used_bytes": "10"}, {"objects": "5", "tombstones": "9", "data_used_bytes": "10"}, {"objects": "0", "tombstones": "1", "data_used_bytes": "100"}} {
+		if _, _, ok := bytesPerRecordNet(bad); ok {
+			t.Errorf("%v accepted", bad)
+		}
+	}
+}
