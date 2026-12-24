@@ -48,20 +48,29 @@ plan's 1.5 to 1.6 KB and 2 KB targets are superseded.
 A record is therefore about `65 + packed prefs + 13.1 x views` bytes. The 13.1 bytes are an integer item ID
 (3 bytes while IDs are below 65,536) plus an integer timestamp in milliseconds (9 bytes) plus map overhead.
 
-### The new shape
-Every generated preferences document is now the same size, by construction: 12 categorical preferences whose
+### The new shape, and what the cluster measured
+Every generated preferences document is the same size, by construction: 12 categorical preferences whose
 values have equal length within a field, 32 brand affinities, 48 category weights and 4 recent searches, all of
-fixed width. It packs to **2,180 bytes** for every user (unit-tested over 20,000 users). Predicted stored sizes
-(arithmetic from the figures above, **not yet measured**):
+fixed width. It packs to **2,180 bytes** for every user (unit-tested over 20,000 users). Predicted against
+measured on the cluster (`data_used_bytes` per node / `objects`, identical on both nodes; raw output in
+`docs/size-calibration-output.txt`):
 
-| Record | predicted bytes |
-|---|---|
-| inactive user (no views) | 2,244.7 (about 2.25 KB) |
-| active user as loaded (5 to 20 views, 12.44 on average) | 2,408 |
-| steady-state user (20 views) | 2,507 (about 2.5 KB) |
+| Record | predicted | **measured** |
+|---|---|---|
+| inactive user (no views) | 2,244.7 | **2,240.0** (22,400,000 / 10,000, exactly) |
+| active user as loaded (5 to 20 views, 12.44 on average) | 2,408.1 | **2,408.3** |
+| steady-state user, 20 views (after an `add_view` run over all users) | 2,507.3 | **2,496.0** (24,959,968 / 10,000) |
+| the same, after a `set_pref` run of 574,892 writes | unchanged | **2,496.0, the same total to the byte** (24,959,968) |
+| catalog item | 176.0 | **176.0** |
 
-`recsvc load` and `recsvc stats` print the measured `bytes/record` per node; the measured figures replace these
-predictions in this file once the calibration loads have been run.
+The predictions were within 0.5%, so the field counts were not adjusted. The steady-state record is 2,496 bytes:
+99.8% of 2,500 bytes (97.5% of 2,560 if the customer's "2.5 KB" means KiB).
+
+Observations (inference unless stated): the sizes 2,240, 2,496 and 176 are all multiples of 16 (140, 156 and 11
+times 16), which is consistent with records being rounded up to 16-byte units on the device; this was not looked up
+in the docs. With that rounding the fixed overhead of a record is now 60 bytes (2,240 - 2,180) rather than the 64.7
+estimated before, and a view costs between 12.8 bytes (20 views: (2,496 - 2,240) / 20) and 13.5 bytes (as loaded,
+12.44 views on average): about 13.
 
 ### The customer's 2.5 KB is about 90% preferences
 20 views x 13.1 bytes = 262 bytes, which is 10.5% of 2.5 KB. The other 89.5% (about 2,237 bytes) is preferences
@@ -88,15 +97,16 @@ measurements; only v = 13.1 was measured.
   item catalog of the large load a view costs about 1 to 2 bytes more than the 13.1 measured with 2,000 items
   (inferred from the encoding, not measured).
 
-### Predicted data volume (arithmetic from the predicted sizes, to be checked)
-With RF 2 on 2 nodes each node holds a copy of everything. The 1,000,000-user load: 900,000 inactive x 2,245 +
-100,000 active x 2,408 + 200,000 items x 176 = about 2.3 GB per node. The full 10M-user data set (9M inactive,
-1M with 20 views, 2M items): about 23 GB per node.
+### Data volume (arithmetic from the measured sizes)
+With RF 2 on 2 nodes each node holds a copy of everything. The 1,000,000-user load: 900,000 inactive x 2,240 +
+100,000 active x 2,408 + 200,000 items x 176 = about **2.29 GB per node**. The full 10M-user data set (9M
+inactive, 1M with 20 views, 2M items): about **23.0 GB per node**. The namespace's free space has not been checked.
 
-### `set_pref` does not change the record size
+### `set_pref` does not change the record size (observed on the cluster)
 Every document, loaded or written by `set_pref`, packs to the same size and has the same structure
 (`synth.PrefsPool` uses the same generator; `TestPoolDocumentsMatchTheLoadedOnes` and
 `TestEveryPrefsDocumentHasTheSameEncodedSize` check it, and `recsvc verify` checks the structure on the
-server). Measuring `recsvc stats` before and after a `set_pref` run on the cluster is the end-to-end check.
+server). End to end: `recsvc stats` reported the same `data_used_bytes` (24,959,968) before and after a run of
+574,892 `set_pref` writes over all 10,000 users.
 
 `data_used_bytes` includes tombstones (48 bytes each); the calibration loads had none.

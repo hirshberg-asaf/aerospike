@@ -1,0 +1,65 @@
+Calibration of the new preferences shape on the client machine against the real cluster (server build
+8.2.1.0, 2 nodes, AP, RF 2, namespace ecom03), binary recsvc 1aebb04 (checked by sha256 and
+`recsvc version`). Shell prompt lines removed; load progress lines and latency tables shortened.
+No addresses. The bench interval lines show the first-interval labelling fix working ("[warmup 3.0s]");
+they also show that the last 5 s of the measured window were missing from the series (fixed afterwards).
+
+=== recsvc load --users 10000 --items 2000 --active-fraction 0 --truncate --yes ===
+load: done in 153ms: 10000 users, 2000 items, 0 views written, 0 errors
+load: server object count of set "users" (10000 records written):
+  node 1/2: objects=10000 tombstones=0 data_used_bytes=22400000 bytes/record=2240.0
+  node 2/2: objects=10000 tombstones=0 data_used_bytes=22400000 bytes/record=2240.0
+load: server object count of set "items" (2000 records written):
+  node 1/2: objects=2000 tombstones=0 data_used_bytes=352000 bytes/record=176.0
+  node 2/2: objects=2000 tombstones=0 data_used_bytes=352000 bytes/record=176.0
+load: result written to results/load-20261224T093421Z.json
+
+=== recsvc load --users 10000 --items 2000 --active-fraction 1 --truncate --yes ===
+load: done in 204ms: 10000 users, 2000 items, 124435 views written, 0 errors
+load: server object count of set "users" (10000 records written):
+  node 1/2: objects=10000 tombstones=0 data_used_bytes=24082656 bytes/record=2408.3
+  node 2/2: objects=10000 tombstones=0 data_used_bytes=24082656 bytes/record=2408.3
+load: server object count of set "items" (2000 records written):
+  node 1/2: objects=2000 tombstones=0 data_used_bytes=352000 bytes/record=176.0
+  node 2/2: objects=2000 tombstones=0 data_used_bytes=352000 bytes/record=176.0
+load: result written to results/load-20261224T093421Z-2.json
+
+=== recsvc bench --op add_view --users 10000 --active-users 10000 --items 2000 --concurrency 16 --duration 15s --warmup 3s ===
+[warmup     3.0s] ops/s=41393 p99=770us errors=0
+[measure    8.0s] ops/s=40920 p99=782us errors=0
+[measure   13.0s] ops/s=41702 p99=761us errors=0
+add_view         619135  619135       0         0      0       362       547       770       973      1559
+bench: 619135 calls in 15.0s: 41276 ok/s; timeout=0 not_found=0 other=0
+bench: client CPU 18.4s, utilization 15% of 8 cores
+bench: PASS: 0 of 619135 calls failed (0.00%), within the 1% allowed
+
+=== recsvc stats (after add_view) ===
+stats: set "users" (namespace "ecom03"):
+  node 1/2: objects=10000 tombstones=0 data_used_bytes=24959968 bytes/record=2496.0
+  node 2/2: objects=10000 tombstones=0 data_used_bytes=24959968 bytes/record=2496.0
+stats: set "items" (namespace "ecom03"):
+  node 1/2: objects=2000 tombstones=0 data_used_bytes=352000 bytes/record=176.0
+  node 2/2: objects=2000 tombstones=0 data_used_bytes=352000 bytes/record=176.0
+
+=== recsvc bench --op set_pref (same flags) ===
+[warmup     3.0s] ops/s=37269 p99=831us errors=0
+[measure    8.0s] ops/s=37875 p99=822us errors=0
+[measure   13.0s] ops/s=38356 p99=812us errors=0
+set_pref         574892  574892       0         0      0       390       584       814      1011      1645
+bench: 574892 calls in 15.0s: 38327 ok/s; timeout=0 not_found=0 other=0
+bench: client CPU 20.7s, utilization 17% of 8 cores
+bench: PASS: 0 of 574892 calls failed (0.00%), within the 1% allowed
+
+=== recsvc stats (after set_pref) ===
+stats: set "users" (namespace "ecom03"):
+  node 1/2: objects=10000 tombstones=0 data_used_bytes=24959968 bytes/record=2496.0
+  node 2/2: objects=10000 tombstones=0 data_used_bytes=24959968 bytes/record=2496.0
+stats: set "items" (namespace "ecom03"):
+  node 1/2: objects=2000 tombstones=0 data_used_bytes=352000 bytes/record=176.0
+  node 2/2: objects=2000 tombstones=0 data_used_bytes=352000 bytes/record=176.0
+
+=== recsvc verify --users 10000 --sample 2000 ===
+verify: checked 2000 users in 106ms
+  records missing:              0
+  users with a violation:       0
+PASS  all invariants hold on the sample
