@@ -350,3 +350,27 @@ Nothing in this entry has run on the cluster yet. It is covered by unit tests (a
 - Arrivals are evenly spaced, which is gentler than bursty real traffic; and the in-flight cap is global, not per stream.
 - `host_cpu` is the machine's view (the hypervisor's steal appears only if the guest kernel reports it).
 - `AddView` timestamps in the mixed run are `time.Now()` and the item IDs are uniform over the catalog, as in the closed-loop `add_view`.
+
+## Mixed open-loop runs on the cluster (observed on cluster, binary b83a141)
+
+Raw output: `docs/mixed-output.txt` (the two result files `results/mixed-20261224T105206Z.json` and `results/mixed-20261224T105334Z.json` are on the client machine and still to be copied back). 1,000,000 users, 100,000 active, 200,000 items, 10 s warmup + 60 s measured, rates held on a fixed schedule, latency measured from the scheduled start.
+
+| | the peak: 10,000 / 15,000 / 1,000 per second | 1.5 x: 15,000 / 22,500 / 1,500 per second |
+|---|---|---|
+| achieved rate (all three streams) | **100.0%** of target | **100.0%** of target |
+| dropped slots / errors / timeouts | 0 / 0 / 0 | 0 / 0 / 0 |
+| late slots (issued > 1 ms after the schedule) | 0 of 1.56 M | 202 of 2.34 M (0.009%) |
+| read (profile with tags) p50 / p99 / p99.9 / max, us | 1,053 / **1,799** / 2,233 / 4,391 | 1,362 / **3,129** / 4,855 / 15,183 |
+| `add_view` p50 / p99 / p99.9 / max, us | 452 / 913 / 1,216 / 2,659 | 502 / 1,215 / 1,718 / 8,879 |
+| `set_pref` p50 / p99 / p99.9 / max, us | 483 / 912 / 1,161 / 2,042 | 535 / 1,091 / 1,636 / 7,587 |
+| issue delay p99 of the generator, us | 156 to 173 | 216 to 233 |
+| client: process CPU / whole machine busy / idle / steal | 32% of 8 cores / about 33% / 66.8% / **0.0%** | 47% / about 48% / 52.3% / **0.0%** |
+
+- **Against the 3 ms target (the question this run was built for):** at the peak the read stream's p99 is 1.80 ms (1.67 times under 3 ms) and its p99.9 2.23 ms; the writes' p99 is 0.91 ms. At 1.5 x the read stream's p99 is **3.13 ms, 4% over 3 ms**, with interval p99 values between 2.85 and 3.92 ms (about half of the 5-second intervals above 3 ms). All of it is service time (service p99 3.10 ms), not the generator (issue delay p99 0.22 ms). The writes stay near 1.2 ms. A read is TWO database calls in sequence: taken one call at a time, even at 1.5 x `user_get` p99 is 0.78 ms and `tags_batch` p99 2.76 ms, both under 3 ms; the whole profile read is 3.09 to 3.13 ms. Which of the two "p99 under 3 ms" means for the customer is a decision, not a measurement.
+- **What grows with the load is the tag batch (observed):** from 1.0 x to 1.5 x p99 `user_get` +35% (579 to 780 us), `tags_batch` **+96%** (1,408 to 2,763 us), the whole read +74%, the writes +20 to 33%. Where the tag batch queues (server, network or client connection handling) is NOT determined; the server dashboards for the start and end timestamps in the result files are the next place to look.
+- **The load generator is accurate enough (observed):** the achieved rate is 100.0% and the latency from the scheduled start exceeds the service time by about 30 to 50 us at p99 (3% or less). On this machine the issue delay p99 is 156 to 233 us, ten times the 13 to 22 us measured on the development laptop with fake requests, as expected for a busy 8-core machine.
+- **One burst of lateness at 1.5 x (observed, cause NOT determined):** 186 of the 202 late slots fall in the single interval between 30 s and 35 s, which also has the highest read p99 of the run (3.92 ms); no errors, no drops. Steal is 0.0%, so it was not the hypervisor taking CPU; candidates not tested: a Go garbage collection or scheduling pause on the client, or a hiccup on the server or the network.
+- **The client machine has 8 CPUs, not 4 (observed):** `nproc=8`, `GOMAXPROCS=8`, and no cgroup CPU quota was reported, so it is a plain 8-CPU machine; the plan's "4 vCPU" was wrong. The client is not the limit at either rate (busy 33% and 48%, 0.0% iowait, 0.0% steal).
+- **Earlier open question, partly answered:** the read p99 does not decline during the 60 s at the peak (1,753 to 1,859 us in every interval), and steal was 0.0%. That does not support CPU steal as the explanation of the read slowdown seen in the closed-loop runs, but those ran at a higher request rate with the client busier (44 to 56%), so it is not conclusive.
+- **Compared with the closed-loop reads at the same scale (observed):** the same read at 10,000/s inside the mixed run has p99 1.80 ms against 1.61 ms for the closed-loop read at 15.8K/s (+12%), `add_view` p99 913 against 758 us (+20%), `set_pref` 912 against 812 us (+12%). The mix costs every stream some latency. Small confounds: the records are bigger now (more views per user after the write runs) and the open-loop latency includes the issue delay.
+- **Limits:** one run of 60 s per rate; the 1.5 x read p99 is within the spread of its own intervals of 3 ms, so it needs repeating before it is quoted as "over the target"; 100,000 active users and 200,000 items are not the customer's 1M and 2M, the working set is probably cached; arrivals are evenly spaced; the data set is 1M users, not 10M; no failure injection. The runs do not show where the real limit is: at 1.5 x nothing was dropped and the rates were reached.

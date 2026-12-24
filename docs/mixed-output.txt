@@ -1,0 +1,72 @@
+Mixed open-loop runs on the client machine against the real cluster (server build 8.2.1.0, 2 nodes, AP, RF 2,
+namespace ecom03), binary recsvc b83a141 (checked by `recsvc version`). 1,000,000 users, 100,000 active users,
+200,000 items, 10 s warmup + 60 s measured. Shell prompt lines and the repeated config line removed. No addresses.
+
+############ the customer's peak: bench --op mixed ... (read 10000/s, add_view 15000/s, set_pref 1000/s) ############
+bench: op=mixed OPEN LOOP rates: read=10000/s add_view=15000/s set_pref=1000/s (scale 1) users=1000000 active=100000 items=200000 warmup=10s duration=1m0s
+[warmup     5.0s] read=9998/s p99=1691us add_view=14999/s p99=853us set_pref=1000/s p99=871us errors=0 dropped=0 late=0 inflight=15
+[warmup    10.0s] read=9999/s p99=1824us add_view=14999/s p99=956us set_pref=1000/s p99=914us errors=0 dropped=0 late=0 inflight=18
+[measure   15.0s] read=10001/s p99=1802us add_view=15000/s p99=900us set_pref=1000/s p99=899us errors=0 dropped=0 late=0 inflight=20
+[measure   20.0s] read=10000/s p99=1799us add_view=15000/s p99=908us set_pref=1000/s p99=906us errors=0 dropped=0 late=0 inflight=17
+[measure   25.0s] read=9999/s p99=1807us add_view=15000/s p99=921us set_pref=1000/s p99=940us errors=0 dropped=0 late=0 inflight=19
+[measure   30.0s] read=10000/s p99=1791us add_view=15000/s p99=920us set_pref=1000/s p99=924us errors=0 dropped=0 late=0 inflight=18
+[measure   35.0s] read=10000/s p99=1753us add_view=15000/s p99=887us set_pref=1000/s p99=902us errors=0 dropped=0 late=0 inflight=17
+[measure   40.0s] read=10000/s p99=1815us add_view=15000/s p99=926us set_pref=1000/s p99=914us errors=0 dropped=0 late=0 inflight=18
+[measure   45.0s] read=10000/s p99=1770us add_view=15000/s p99=901us set_pref=1000/s p99=901us errors=0 dropped=0 late=0 inflight=14
+[measure   50.0s] read=10000/s p99=1833us add_view=15000/s p99=925us set_pref=1000/s p99=900us errors=0 dropped=0 late=0 inflight=18
+[measure   55.0s] read=10000/s p99=1770us add_view=14999/s p99=906us set_pref=1000/s p99=925us errors=0 dropped=0 late=0 inflight=19
+[measure   60.0s] read=10000/s p99=1859us add_view=15000/s p99=921us set_pref=1000/s p99=917us errors=0 dropped=0 late=0 inflight=16
+[measure   65.0s] read=10000/s p99=1798us add_view=15000/s p99=915us set_pref=1000/s p99=891us errors=0 dropped=0 late=0 inflight=18
+[measure   70.0s] read=10000/s p99=1778us add_view=14999/s p99=915us set_pref=1000/s p99=927us errors=0 dropped=0 late=0 inflight=3
+operation         count      ok timeout not_found  other   p50(us)   p90(us)   p99(us) p99.9(us)   max(us)
+add_view         900005  900005       0         0      0       421       613       842      1083      2625
+profile_total    600007  600007       0         0      0      1023      1344      1736      2155      4367
+set_pref          60000   60000       0         0      0       447       631       828      1026      1974
+tags_batch       600005  600005       0         0      0       782      1054      1408      1812      4111
+user_get         599998  599998       0         0      0       218       372       579       828      1774
+
+stream     target/s  achieved/s %target    issued  dropped    late | p50(us) p99(us) p99.9(us)   max(us) |   svc p99 delay p99 | errors
+read          10000     10000.0  100.0%    600000        0       0 |    1053    1799     2233      4391 |      1749       158 |      0
+add_view      15000     15000.0  100.0%    900000        0       0 |     452     913     1216      2659 |       860       156 |      0
+set_pref       1000      1000.0  100.0%     60000        0       0 |     483     912     1161      2042 |       857       173 |      0
+latency columns: microseconds, measured from the SCHEDULED start; svc = service time from the actual start; delay = issue delay (the generator's lateness)
+dropped slots 0, late slots 0 (late = issued more than 1000us after the schedule), max in flight 256
+bench: 1560000 calls in 60.0s: 26000 ok/s; timeout=0 not_found=0 other=0
+bench: client CPU 151.4s, utilization 32% of 8 cores
+bench: machine: nproc=8 GOMAXPROCS=8 | CPU during the window: user 23.5% system 6.2% idle 66.8% iowait 0.0% steal 0.0% irq+softirq 3.4% | ctx switches 154305/s
+bench: result written to results/mixed-20261224T105206Z.json
+bench: PASS: every stream reached at least 95% of its target and 0 of 1560000 calls failed (0.00%)
+
+############ 1.5 x the peak: --scale 1.5 (read 15000/s, add_view 22500/s, set_pref 1500/s) ############
+bench: op=mixed OPEN LOOP rates: read=15000/s add_view=22500/s set_pref=1500/s (scale 1.5) users=1000000 active=100000 items=200000 warmup=10s duration=1m0s
+[warmup     5.0s] read=14996/s p99=2911us add_view=22499/s p99=1066us set_pref=1500/s p99=988us errors=0 dropped=0 late=0 inflight=29
+[warmup    10.0s] read=14998/s p99=3105us add_view=22500/s p99=1295us set_pref=1500/s p99=1216us errors=0 dropped=0 late=0 inflight=38
+[measure   15.0s] read=15002/s p99=2893us add_view=22500/s p99=1231us set_pref=1500/s p99=1111us errors=0 dropped=0 late=0 inflight=30
+[measure   20.0s] read=15001/s p99=3423us add_view=22500/s p99=1234us set_pref=1500/s p99=1112us errors=0 dropped=0 late=3 inflight=30
+[measure   25.0s] read=15000/s p99=3149us add_view=22499/s p99=1187us set_pref=1500/s p99=1093us errors=0 dropped=0 late=3 inflight=34
+[measure   30.0s] read=15001/s p99=3167us add_view=22501/s p99=1233us set_pref=1500/s p99=1148us errors=0 dropped=0 late=3 inflight=25
+[measure   35.0s] read=15000/s p99=3921us add_view=22499/s p99=1227us set_pref=1500/s p99=1106us errors=0 dropped=0 late=189 inflight=31
+[measure   40.0s] read=14998/s p99=2853us add_view=22500/s p99=1163us set_pref=1500/s p99=1042us errors=0 dropped=0 late=189 inflight=35
+[measure   45.0s] read=15001/s p99=2995us add_view=22500/s p99=1215us set_pref=1500/s p99=1073us errors=0 dropped=0 late=189 inflight=37
+[measure   50.0s] read=15000/s p99=3001us add_view=22500/s p99=1214us set_pref=1500/s p99=1061us errors=0 dropped=0 late=189 inflight=33
+[measure   55.0s] read=15000/s p99=3359us add_view=22501/s p99=1229us set_pref=1500/s p99=1097us errors=0 dropped=0 late=196 inflight=32
+[measure   60.0s] read=15001/s p99=2961us add_view=22500/s p99=1213us set_pref=1500/s p99=1095us errors=0 dropped=0 late=196 inflight=35
+[measure   65.0s] read=15000/s p99=3151us add_view=22500/s p99=1218us set_pref=1500/s p99=1068us errors=0 dropped=0 late=202 inflight=29
+[measure   70.0s] read=14999/s p99=2933us add_view=22500/s p99=1204us set_pref=1500/s p99=1083us errors=0 dropped=0 late=202 inflight=16
+operation         count      ok timeout not_found  other   p50(us)   p90(us)   p99(us) p99.9(us)   max(us)
+add_view        1350006 1350006       0         0      0       475       679      1057      1540      6131
+profile_total    900024  900024       0         0      0      1331      1862      3089      4771     11807
+set_pref          90000   90000       0         0      0       502       684       955      1445      5667
+tags_batch       900021  900021       0         0      0      1038      1512      2763      4331      9607
+user_get         899996  899996       0         0      0       272       430       780      1156      5795
+
+stream     target/s  achieved/s %target    issued  dropped    late | p50(us) p99(us) p99.9(us)   max(us) |   svc p99 delay p99 | errors
+read          15000     15000.0  100.0%    900000        0      77 |    1362    3129     4855     15183 |      3101       223 |      0
+add_view      22500     22500.0  100.0%   1350000        0     113 |     502    1215     1718      8879 |      1123       216 |      0
+set_pref       1500      1500.0  100.0%     90000        0      12 |     535    1091     1636      7587 |      1011       233 |      0
+dropped slots 0, late slots 202 (late = issued more than 1000us after the schedule), max in flight 256
+bench: 2340000 calls in 60.0s: 39000 ok/s; timeout=0 not_found=0 other=0
+bench: client CPU 226.0s, utilization 47% of 8 cores
+bench: machine: nproc=8 GOMAXPROCS=8 | CPU during the window: user 34.5% system 7.7% idle 52.3% iowait 0.0% steal 0.0% irq+softirq 5.4% | ctx switches 184338/s
+bench: result written to results/mixed-20261224T105334Z.json
+bench: PASS: every stream reached at least 95% of its target and 0 of 2340000 calls failed (0.00%)
