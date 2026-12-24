@@ -359,8 +359,24 @@ func TestIntervalsNeverMixWarmupAndMeasuredTime(t *testing.T) {
 			measuredCalls += iv.Calls
 		}
 	}
-	if got, _ := out.Snapshot.Op("iv_probe"); measuredCalls > got.Count+int64(4) {
+	// The measure intervals must cover the WHOLE measured window: their calls add
+	// up to the recorded total (up to the few calls in flight at the edges).
+	got, _ := out.Snapshot.Op("iv_probe")
+	if d := measuredCalls - got.Count; d > 8 || d < -8 {
 		t.Errorf("measure intervals hold %d calls but the measured window recorded %d", measuredCalls, got.Count)
+	}
+	var covered float64
+	for i, iv := range out.Intervals {
+		if iv.Phase == "measure" {
+			prev := warmup.Seconds()
+			if i > 0 {
+				prev = out.Intervals[i-1].AtSec
+			}
+			covered += iv.AtSec - prev
+		}
+	}
+	if covered < measured.Seconds()-0.06 {
+		t.Errorf("the measure intervals cover %.3fs of the %.3fs measured window", covered, measured.Seconds())
 	}
 }
 

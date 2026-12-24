@@ -24,8 +24,9 @@ type Options struct {
 
 // Interval is one interval of the time series.
 type Interval struct {
-	AtSec     float64 `json:"at_sec"`
-	Phase     string  `json:"phase"` // "warmup" or "measure"
+	AtSec     float64 `json:"at_sec"`     // end of the interval, seconds since the run started
+	LengthSec float64 `json:"length_sec"` // its length; the warmup's and the last one may be shorter than the interval setting
+	Phase     string  `json:"phase"`      // "warmup" or "measure"
 	Calls     int64   `json:"calls"`
 	OpsPerSec float64 `json:"ops_per_sec"`
 	P99US     int64   `json:"p99_us"`
@@ -82,12 +83,19 @@ func Run(op Op, env *Env, rec *metrics.Recorder, opts Options) (*Outcome, error)
 	phase := "warmup"
 	tick := time.NewTicker(opts.Interval)
 	defer tick.Stop()
-	// emit closes the current interval under the given phase label.
+	lastEmit := start
+	// emit closes the current interval under the given phase label. Only an interval
+	// shorter than 1 ms is skipped (its rate would be meaningless); shorter-than-normal
+	// intervals, such as the last one, are kept and say how long they are (LengthSec).
 	emit := func(label string) {
+		if time.Since(lastEmit) < time.Millisecond {
+			return
+		}
+		lastEmit = time.Now()
 		s := ivl.Snapshot(true)
 		o, _ := s.Op(op.Name)
 		iv := Interval{
-			AtSec: time.Since(start).Seconds(), Phase: label, Calls: o.Count,
+			AtSec: time.Since(start).Seconds(), LengthSec: s.Elapsed.Seconds(), Phase: label, Calls: o.Count,
 			OpsPerSec: float64(o.Count) / s.Elapsed.Seconds(), P99US: o.P99, Errors: o.Errors(),
 		}
 		out.Intervals = append(out.Intervals, iv)
@@ -130,6 +138,7 @@ loop:
 		case <-endT.C:
 			measureEnd = time.Now()
 			cpu1 = processCPU()
+			emit(phase) // the last interval: the final tick and the end of the run often coincide
 			break loop
 		}
 	}
