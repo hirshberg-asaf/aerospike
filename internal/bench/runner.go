@@ -80,10 +80,29 @@ func Run(op Op, env *Env, rec *metrics.Recorder, opts Options) (*Outcome, error)
 
 	out := &Outcome{StartUTC: start.UTC()}
 	phase := "warmup"
+	tick := time.NewTicker(opts.Interval)
+	defer tick.Stop()
+	// emit closes the current interval under the given phase label.
+	emit := func(label string) {
+		s := ivl.Snapshot(true)
+		o, _ := s.Op(op.Name)
+		iv := Interval{
+			AtSec: time.Since(start).Seconds(), Phase: label, Calls: o.Count,
+			OpsPerSec: float64(o.Count) / s.Elapsed.Seconds(), P99US: o.P99, Errors: o.Errors(),
+		}
+		out.Intervals = append(out.Intervals, iv)
+		if opts.Progress != nil {
+			fmt.Fprintf(opts.Progress, "[%-7s %6.1fs] ops/s=%.0f p99=%dus errors=%d\n", iv.Phase, iv.AtSec, iv.OpsPerSec, iv.P99US, iv.Errors)
+		}
+	}
 	var cpu0 time.Duration
 	var measureStart time.Time
 	beginMeasure := func() {
-		rec.Snapshot(true) // drop the warmup from the cumulative statistics
+		if opts.Warmup > 0 {
+			emit("warmup") // close the (possibly partial) warmup interval, so no interval mixes the two phases
+		}
+		tick.Reset(opts.Interval) // measured intervals start exactly where the measured window starts
+		rec.Snapshot(true)        // drop the warmup from the cumulative statistics
 		cpu0 = processCPU()
 		measureStart = time.Now()
 		phase = "measure"
@@ -98,8 +117,6 @@ func Run(op Op, env *Env, rec *metrics.Recorder, opts Options) (*Outcome, error)
 	}
 	endT := time.NewTimer(opts.Warmup + opts.Duration)
 	defer endT.Stop()
-	tick := time.NewTicker(opts.Interval)
-	defer tick.Stop()
 
 	var measureEnd time.Time
 	var cpu1 time.Duration
@@ -107,16 +124,7 @@ loop:
 	for {
 		select {
 		case <-tick.C:
-			s := ivl.Snapshot(true)
-			o, _ := s.Op(op.Name)
-			iv := Interval{
-				AtSec: time.Since(start).Seconds(), Phase: phase, Calls: o.Count,
-				OpsPerSec: float64(o.Count) / s.Elapsed.Seconds(), P99US: o.P99, Errors: o.Errors(),
-			}
-			out.Intervals = append(out.Intervals, iv)
-			if opts.Progress != nil {
-				fmt.Fprintf(opts.Progress, "[%-7s %6.1fs] ops/s=%.0f p99=%dus errors=%d\n", iv.Phase, iv.AtSec, iv.OpsPerSec, iv.P99US, iv.Errors)
-			}
+			emit(phase)
 		case <-warmC:
 			beginMeasure()
 		case <-endT.C:

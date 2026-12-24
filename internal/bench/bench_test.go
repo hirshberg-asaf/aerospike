@@ -76,6 +76,11 @@ func TestRegistryHasTheThreeOpsAndIsExtensible(t *testing.T) {
 	// a new operation is added by registering it; runner.go and result.go are untouched
 	var calls atomic.Int64
 	Register(Op{Name: "extensibility_probe", Primary: "probe", Run: func(w *Worker) error { calls.Add(1); return nil }})
+	defer func() { // leave the global registry as it was (the test may run more than once per process)
+		regMu.Lock()
+		delete(registry, "extensibility_probe")
+		regMu.Unlock()
+	}()
 	op, _ := Lookup("extensibility_probe")
 	rec := metrics.NewRecorder()
 	if _, err := Run(op, &Env{}, rec, short(2)); err != nil || calls.Load() == 0 {
@@ -307,5 +312,54 @@ func TestWriteJSONCreatesTheDirectory(t *testing.T) {
 	p := t.TempDir() + "/sub/dir/x.json"
 	if err := WriteJSON(p, map[string]int{"a": 1}); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// No interval may mix warmup and measured time: intervals labelled "measure"
+// must lie entirely after the warmup, and the warmup interval is closed exactly
+// when the warmup ends.
+func TestIntervalsNeverMixWarmupAndMeasuredTime(t *testing.T) {
+	rec := metrics.NewRecorder()
+	op := Op{Name: "iv_probe", Primary: "iv_probe", Run: func(w *Worker) error {
+		time.Sleep(time.Millisecond)
+		rec.Record("iv_probe", time.Millisecond, nil)
+		return nil
+	}}
+	const warmup, measured, interval = 130 * time.Millisecond, 240 * time.Millisecond, 50 * time.Millisecond
+	out, err := Run(op, &Env{}, rec, Options{Concurrency: 2, Warmup: warmup, Duration: measured, Interval: interval, Seed: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var lastWarm float64
+	var measureIntervals int
+	for _, iv := range out.Intervals {
+		switch iv.Phase {
+		case "warmup":
+			lastWarm = iv.AtSec
+			if iv.AtSec > warmup.Seconds()+0.04 {
+				t.Errorf("a warmup interval ends at %.3fs, after the warmup (%.3fs)", iv.AtSec, warmup.Seconds())
+			}
+		case "measure":
+			measureIntervals++
+			if iv.AtSec < warmup.Seconds() {
+				t.Errorf("a measure interval ends at %.3fs, inside the warmup", iv.AtSec)
+			}
+		}
+	}
+	if lastWarm < warmup.Seconds()-0.04 {
+		t.Errorf("the warmup interval was closed at %.3fs, before the warmup ended (%.3fs)", lastWarm, warmup.Seconds())
+	}
+	if measureIntervals < 3 || measureIntervals > 5 {
+		t.Errorf("%d measure intervals for %v of measurement at %v each", measureIntervals, measured, interval)
+	}
+	// every call counted in a measure interval happened after the warmup:
+	var measuredCalls int64
+	for _, iv := range out.Intervals {
+		if iv.Phase == "measure" {
+			measuredCalls += iv.Calls
+		}
+	}
+	if got, _ := out.Snapshot.Op("iv_probe"); measuredCalls > got.Count+int64(4) {
+		t.Errorf("measure intervals hold %d calls but the measured window recorded %d", measuredCalls, got.Count)
 	}
 }
