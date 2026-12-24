@@ -12,13 +12,20 @@
 Limits: single 60 s runs, 100,000 active users, no repetition, no 10M-user data set.
 
 ## Suggested next experiments (not run)
+0. Repeat the 1.5 x run WITHOUT `--create-rate` and `--delete-rate` now (same cluster state) to separate the state of the
+   cluster from the new streams; and run `recsvc stats` tomorrow to see whether the 637,458 tombstones have gone.
 1. Repeat the 1.5 x run two or three times to see the spread of the read p99 around 3 ms.
 2. Find the knee: `--scale 1.25`, `1.75`, `2.0`; the 95% rule and the dropped slots show where the system gives up.
 3. Isolate the interference of the writes with the reads: `--op read --rate 10000` and `--op read --rate 15000` alone, with the
    same data, against the read stream of the mixed runs.
 4. Server-side view for the timestamps in the result files (the tool collects no server metrics).
 
-## Task 2: create_user and delete_user, and the full mixed run (built, NOT yet run on the cluster)
+## Task 2: create_user and delete_user, and the full mixed run (done, run on the cluster)
 `bench --op create_user`, `bench --op delete_user` (closed loop or `--rate`), and `--create-rate` / `--delete-rate` in
 the mixed run (off by default). The rate assumption (about 100,000 per day each, bursts of 50 per second) is in
-`docs/workload-assumptions.md`; the commands are in `docs/runbook.md` section 7.
+`docs/workload-assumptions.md`; the commands are in `docs/runbook.md` section 7. Results (`docs/create-delete-mixed-output.txt`, log):
+- closed loop at concurrency 8: `create_user` 18.0K/s (p99 0.83 ms), `delete_user` 19.2K/s (p99 0.84 ms), 0 errors, clean cleanup;
+- mixed 1 x with 50/s creates and deletes: all five streams at 100%, read p99 1.76 ms (unchanged), 0 errors;
+- mixed 1.5 x with 75/s each: all five at 100%, 0 errors, **read p99 3.48 ms** (3.13 ms in the earlier 1.5 x run without them),
+  every interval over 3 ms; why it is worse is not determined (experiment 0 below);
+- tombstones are exactly one per durable delete, 48 bytes each, 637,458 now (30.6 MB per node); their removal was not checked.
