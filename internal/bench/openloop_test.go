@@ -232,6 +232,20 @@ func TestResolveStreams(t *testing.T) {
 	if _, err := ResolveStreams(mixed, map[string]float64{"read": -1}); err == nil || !strings.Contains(err.Error(), "--read-rate") {
 		t.Errorf("negative rate: %v", err)
 	}
+	// the optional streams are left out unless a rate is given, so existing runs are unchanged
+	if len(st) != 3 {
+		t.Errorf("%d streams by default, want the 3 of the peak", len(st))
+	}
+	st, err = ResolveStreams(mixed, map[string]float64{"create_user": 50, "delete_user": 50})
+	if err != nil || len(st) != 5 || st[3].Name != "create_user" || st[3].Rate != 50 || st[4].Name != "delete_user" || st[4].Op.Name != "delete_user" {
+		t.Errorf("with create and delete: %+v %v", st, err)
+	}
+	if st, _ = ResolveStreams(mixed, map[string]float64{"create_user": 0}); len(st) != 3 {
+		t.Errorf("an explicit zero rate must leave the optional stream out: %d streams", len(st))
+	}
+	if _, err = ResolveStreams(mixed, map[string]float64{"delete_user": -5}); err == nil || !strings.Contains(err.Error(), "--delete-rate") {
+		t.Errorf("negative optional rate: %v", err)
+	}
 	read, _ := Lookup("read")
 	if _, err := ResolveStreams(read, nil); err == nil {
 		t.Error("a plain operation needs a rate")

@@ -40,6 +40,7 @@ type Outcome struct {
 	Snapshot         metrics.Snapshot // the measured window only
 	Intervals        []Interval
 	Host             *HostCPU      // whole-machine CPU during the measured window (/proc/stat), nil where unavailable
+	EndedEarly       string        // why the measured window is shorter than requested (the ID pool ran out); empty normally
 	CPU              time.Duration // process CPU during the measured window
 	CPUUtilization   float64
 	TotalCalls       int64 // including warmup
@@ -66,6 +67,9 @@ func Run(op Op, env *Env, rec *metrics.Recorder, opts Options) (*Outcome, error)
 
 	ivl := metrics.NewRecorder() // per-interval statistics of the whole call, reset on every tick
 	var stop atomic.Bool
+	exhausted := make(chan struct{}) // closed when an operation reports that its ID pool is used up
+	var exhaustedOnce sync.Once
+	begin := make(chan struct{}) // the workers wait here until the measurement has been set up
 	var total atomic.Int64
 	var wg sync.WaitGroup
 	start := time.Now()
@@ -74,9 +78,14 @@ func Run(op Op, env *Env, rec *metrics.Recorder, opts Options) (*Outcome, error)
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
+			<-begin
 			for !stop.Load() {
 				t0 := time.Now()
 				err := op.Run(w)
+				if errors.Is(err, ErrExhausted) { // not a failed call: the run ends early
+					exhaustedOnce.Do(func() { close(exhausted) })
+					return
+				}
 				ivl.Record(op.Name, time.Since(t0), err)
 				total.Add(1)
 			}
@@ -131,6 +140,7 @@ func Run(op Op, env *Env, rec *metrics.Recorder, opts Options) (*Outcome, error)
 	}
 	endT := time.NewTimer(opts.Warmup + opts.Duration)
 	defer endT.Stop()
+	close(begin) // with no warmup the measurement has just begun: nothing may run before it
 
 	var measureEnd time.Time
 	var cpu1 time.Duration
@@ -146,6 +156,19 @@ loop:
 			cpu1 = processCPU()
 			out.Host = host.End()
 			emit(phase) // the last interval: the final tick and the end of the run often coincide
+			break loop
+		case <-exhausted:
+			if phase == "warmup" {
+				stop.Store(true)
+				wg.Wait()
+				return nil, fmt.Errorf("bench: %s: the user ID pool was used up during the warmup, after %.1fs; use a larger --pool-users or a shorter --warmup", op.Name, time.Since(start).Seconds())
+			}
+			measureEnd = time.Now()
+			cpu1 = processCPU()
+			out.Host = host.End()
+			emit(phase)
+			out.EndedEarly = fmt.Sprintf("the user ID pool was used up after %.1fs of the %.1fs measured window requested; the window is shortened to what was measured",
+				measureEnd.Sub(measureStart).Seconds(), opts.Duration.Seconds())
 			break loop
 		}
 	}

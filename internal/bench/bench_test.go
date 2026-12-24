@@ -51,7 +51,7 @@ func short(c int) Options {
 
 func TestRegistryHasTheThreeOpsAndIsExtensible(t *testing.T) {
 	names := Names()
-	if !reflect.DeepEqual(names, []string{"add_view", "mixed", "read", "set_pref"}) {
+	if !reflect.DeepEqual(names, []string{"add_view", "create_user", "delete_user", "mixed", "read", "set_pref"}) {
 		t.Fatalf("names = %v", names)
 	}
 	for _, n := range names {
@@ -60,7 +60,7 @@ func TestRegistryHasTheThreeOpsAndIsExtensible(t *testing.T) {
 			t.Errorf("%s: %+v (an operation has a Run function or streams, not both and not neither)", n, op)
 		}
 	}
-	if mixed, _ := Lookup("mixed"); len(mixed.Streams) != 3 || mixed.Run != nil {
+	if mixed, _ := Lookup("mixed"); len(mixed.Streams) != 5 || mixed.Run != nil {
 		t.Errorf("mixed: %+v", mixed)
 	} else if _, err := Run(mixed, &Env{Active: 1, Items: 1}, metrics.NewRecorder(), short(1)); err == nil {
 		t.Error("a mixed operation must not run closed loop")

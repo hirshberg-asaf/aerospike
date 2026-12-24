@@ -16,6 +16,7 @@ import (
 	"github.com/hirshberg-asaf/aerospike/internal/model"
 	"github.com/hirshberg-asaf/aerospike/internal/service"
 	"github.com/hirshberg-asaf/aerospike/internal/store"
+	"github.com/hirshberg-asaf/aerospike/internal/synth"
 )
 
 // Env is everything an operation may use. The stores and the service passed in
@@ -29,6 +30,11 @@ type Env struct {
 	// PrefsPool is a fixed set of generated preference documents for set_pref, so
 	// the benchmark measures the database, not the generator.
 	PrefsPool []model.Prefs
+	// CreateIDs gives create_user its fresh user IDs; DeletePool is the set of users
+	// created beforehand for delete_user. They are set up by the caller, outside the
+	// measured window, and only for the operations that use them.
+	CreateIDs  *IDSource
+	DeletePool *IDPool
 }
 
 // Worker is one closed-loop worker: it owns its deterministic RNG.
@@ -46,6 +52,9 @@ type StreamSpec struct {
 	Op          string
 	DefaultRate float64
 	Flag        string
+	// Optional streams have the default rate 0 and are left out of a run unless
+	// their rate flag is given, so adding one does not change existing runs.
+	Optional bool
 }
 
 // Op is one benchmarkable operation. A plain operation has a Run function and
@@ -110,6 +119,41 @@ func needActive(env *Env) error {
 
 func init() {
 	Register(Op{
+		Name:    "create_user",
+		Primary: "create_user",
+		Check: func(env *Env) error {
+			if env.CreateIDs == nil {
+				return fmt.Errorf("create_user needs a source of fresh user IDs")
+			}
+			return nil
+		},
+		Run: func(w *Worker) error {
+			id, ok := w.Env.CreateIDs.Next()
+			if !ok {
+				return ErrExhausted
+			}
+			// the same generator, hence the same size, as the loaded users; no views
+			return w.Env.Users.CreateUser(id, synth.Prefs(id))
+		},
+	})
+	Register(Op{
+		Name:    "delete_user",
+		Primary: "delete_user",
+		Check: func(env *Env) error {
+			if env.DeletePool == nil || env.DeletePool.N <= 0 {
+				return fmt.Errorf("delete_user needs users created beforehand (a setup phase)")
+			}
+			return nil
+		},
+		Run: func(w *Worker) error {
+			id, ok := w.Env.DeletePool.Next()
+			if !ok {
+				return ErrExhausted
+			}
+			return w.Env.Users.DeleteUser(id) // the store's configured (durable) delete
+		},
+	})
+	Register(Op{
 		Name:    "read",
 		Primary: "profile_total",
 		Check:   needActive,
@@ -169,6 +213,9 @@ func init() {
 			{Name: "read", Op: "read", DefaultRate: PeakReadRate, Flag: "read-rate"},
 			{Name: "add_view", Op: "add_view", DefaultRate: PeakAddViewRate, Flag: "add-view-rate"},
 			{Name: "set_pref", Op: "set_pref", DefaultRate: PeakSetPrefRate, Flag: "set-pref-rate"},
+			// new and deleted users: off unless a rate is given (the customer's burst is 50 per second each)
+			{Name: "create_user", Op: "create_user", DefaultRate: 0, Flag: "create-rate", Optional: true},
+			{Name: "delete_user", Op: "delete_user", DefaultRate: 0, Flag: "delete-rate", Optional: true},
 		},
 		Check: func(env *Env) error {
 			if !env.WithTags {

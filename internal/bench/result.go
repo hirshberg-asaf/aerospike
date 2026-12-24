@@ -45,6 +45,7 @@ type RunInfo struct {
 	DurationSec float64 `json:"duration_sec"`
 	WarmupSec   float64 `json:"warmup_sec"`
 	MeasuredSec float64 `json:"measured_sec"`
+	EndedEarly  string  `json:"ended_early,omitempty"` // set when the ID pool ran out before the requested duration
 	StartUTC    string  `json:"start_utc"`
 	EndUTC      string  `json:"end_utc"`
 	Seed        int64   `json:"seed"`
@@ -129,6 +130,10 @@ func BuildResult(op Op, m Meta, o *Outcome) *Result {
 		ClientSaturation: Saturation{
 			CPUSeconds: o.CPU.Seconds(), CPUUtilization: o.CPUUtilization, Cores: runtime.NumCPU(),
 		},
+	}
+	if o.EndedEarly != "" {
+		r.Run.EndedEarly = o.EndedEarly
+		r.Notes = append(r.Notes, "ended early: "+o.EndedEarly)
 	}
 	p, _ := o.Snapshot.Op(op.Primary)
 	r.Throughput = Throughput{

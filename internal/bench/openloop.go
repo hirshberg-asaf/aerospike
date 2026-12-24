@@ -113,6 +113,9 @@ func ResolveStreams(op Op, rates map[string]float64) ([]Stream, error) {
 		if !set {
 			r = sp.DefaultRate
 		}
+		if sp.Optional && r == 0 {
+			continue // an optional stream that was not asked for
+		}
 		if r <= 0 {
 			return nil, fmt.Errorf("bench: stream %s needs a positive request rate (--%s)", sp.Name, sp.Flag)
 		}
@@ -170,9 +173,11 @@ func RunOpen(streams []Stream, env *Env, rec *metrics.Recorder, opts OpenOptions
 
 	var inflight, totalIssued atomic.Int64
 	var reqWG, dispWG sync.WaitGroup
+	begin := make(chan struct{}) // the dispatchers wait here until the measurement has been set up
 
 	dispatch := func(st *streamState) {
 		defer dispWG.Done()
+		<-begin
 		for i := int64(0); ; i++ {
 			sched := start.Add(time.Duration(float64(i) * 1e9 / st.def.Rate))
 			if !sched.Before(windowEnd) {
@@ -283,6 +288,7 @@ func RunOpen(streams []Stream, env *Env, rec *metrics.Recorder, opts OpenOptions
 	}
 	endT := time.NewTimer(opts.Warmup + opts.Duration)
 	defer endT.Stop()
+	close(begin) // with no warmup the measurement has just begun: no request may be issued before it
 
 	var cpu1 time.Duration
 loop:
