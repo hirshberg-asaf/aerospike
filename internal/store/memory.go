@@ -148,3 +148,33 @@ func (m *Memory) GetTags(itemIDs []int64) (map[int64][]string, error) {
 	}
 	return out, nil
 }
+
+// LoadUser mirrors Aerospike.LoadUser: create or overwrite the record, prefs
+// replaced, views merged into the existing map.
+func (m *Memory) LoadUser(userID int64, prefs model.Prefs, views []model.View) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	u, ok := m.users[userID]
+	if !ok {
+		u = &memUser{views: map[int64]int64{}}
+		m.users[userID] = u
+	}
+	u.prefs = maps.Clone(prefs)
+	for _, v := range views {
+		u.views[v.ItemID] = v.TS.UnixMilli()
+	}
+	return nil
+}
+
+// Truncate empties users and items.
+func (m *Memory) Truncate() error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.users = map[int64]*memUser{}
+	m.items = map[int64][]string{}
+	return nil
+}
+
+// UserCount and ItemCount report how many records exist (loader tests).
+func (m *Memory) UserCount() int { m.mu.Lock(); defer m.mu.Unlock(); return len(m.users) }
+func (m *Memory) ItemCount() int { m.mu.Lock(); defer m.mu.Unlock(); return len(m.items) }
