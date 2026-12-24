@@ -464,6 +464,9 @@ func runBench(args []string) error {
 		return fmt.Errorf("bench: writing %s: %w", out, err)
 	}
 	fmt.Println("bench: result written to", out)
+	if w := res.OpenLoop.SaturationWarning(); w != "" {
+		fmt.Println("bench:", w) // before the verdict, so it is the last thing read
+	}
 	if !res.Verdict.Passed {
 		return fmt.Errorf("bench FAILED: %s", res.Verdict.Reason)
 	}

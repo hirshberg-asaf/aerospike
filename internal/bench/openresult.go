@@ -15,13 +15,17 @@ const RateThreshold = 0.95
 
 // OpenLoopResult is the open_loop section of the result file.
 type OpenLoopResult struct {
-	MaxInflight   int            `json:"max_inflight"`
-	LateAfterUS   int64          `json:"late_after_us"` // a slot issued later than this after its schedule is "late"
-	RateThreshold float64        `json:"rate_threshold"`
-	StillInFlight int64          `json:"still_in_flight_after_drain"`
-	DroppedTotal  int64          `json:"dropped_slots_total"`
-	LateTotal     int64          `json:"late_slots_total"`
-	Streams       []StreamResult `json:"streams"`
+	MaxInflight   int     `json:"max_inflight"`
+	LateAfterUS   int64   `json:"late_after_us"` // a slot issued later than this after its schedule is "late"
+	RateThreshold float64 `json:"rate_threshold"`
+	StillInFlight int64   `json:"still_in_flight_after_drain"`
+	// Saturated is true when any slot was dropped: at some moment more than MaxInflight
+	// requests were in flight at once, so the system, the network or the client was not
+	// keeping up. It is a warning only; it does not change the verdict.
+	Saturated    bool           `json:"saturated"`
+	DroppedTotal int64          `json:"dropped_slots_total"`
+	LateTotal    int64          `json:"late_slots_total"`
+	Streams      []StreamResult `json:"streams"`
 }
 
 // StreamResult is one stream. Counts are over the slots SCHEDULED inside the measured window.
@@ -35,6 +39,7 @@ type StreamResult struct {
 	ScheduledSlots int64   `json:"scheduled_slots"`
 	Issued         int64   `json:"issued"`
 	Dropped        int64   `json:"dropped_slots"`
+	Saturated      bool    `json:"saturated"` // this stream had dropped slots
 	Late           int64   `json:"late_slots"`
 	Calls          int64   `json:"calls"` // completions of the issued slots
 	OK             int64   `json:"ok"`
@@ -84,6 +89,7 @@ func BuildOpenResult(op Op, m Meta, o *OpenOutcome) *Result {
 		if sr.Calls > 0 {
 			sr.ErrorRate = float64(sr.Calls-sr.OK) / float64(sr.Calls)
 		}
+		sr.Saturated = s.Dropped > 0
 		ol.Streams = append(ol.Streams, sr)
 		ol.DroppedTotal += s.Dropped
 		ol.LateTotal += s.Late
@@ -108,6 +114,7 @@ func BuildOpenResult(op Op, m Meta, o *OpenOutcome) *Result {
 		}
 	}
 
+	ol.Saturated = ol.DroppedTotal > 0
 	r := &Result{
 		Schema: 1,
 		Run: RunInfo{
@@ -128,6 +135,9 @@ func BuildOpenResult(op Op, m Meta, o *OpenOutcome) *Result {
 	}
 	if m.ReadWithTags != nil {
 		r.Run.ReadTags = m.ReadWithTags
+	}
+	if w := ol.SaturationWarning(); w != "" {
+		r.Notes = append(r.Notes, w)
 	}
 	r.Throughput = Throughput{PrimaryMetric: op.Primary, Calls: calls, OK: ok, Timeout: timeout, NotFound: notFound, Other: other}
 	if secs > 0 {
@@ -158,4 +168,20 @@ func BuildOpenResult(op Op, m Meta, o *OpenOutcome) *Result {
 	}
 	r.Verdict = v
 	return r
+}
+
+// SaturationWarning is the WARNING line for a run in which slots were dropped, or ""
+// if none were. It does not say the run failed: the pass/fail rule is separate.
+func (ol *OpenLoopResult) SaturationWarning() string {
+	if ol == nil || ol.DroppedTotal == 0 {
+		return ""
+	}
+	var parts []string
+	for _, s := range ol.Streams {
+		if s.Dropped > 0 {
+			parts = append(parts, fmt.Sprintf("%s %d", s.Name, s.Dropped))
+		}
+	}
+	return fmt.Sprintf("WARNING: SATURATED: %d slots were dropped (%s) because %d requests were already in flight; at those moments the system, the network or this client was not keeping up. This does not change the pass/fail result; see open_loop.saturated and dropped_slots in the result file",
+		ol.DroppedTotal, strings.Join(parts, ", "), ol.MaxInflight)
 }

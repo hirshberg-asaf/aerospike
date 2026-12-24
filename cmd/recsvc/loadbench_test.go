@@ -267,6 +267,9 @@ func TestExecuteMixedFailsClearlyBelowNinetyFivePercent(t *testing.T) {
 			t.Errorf("reason lacks %q: %s", w, res.Verdict.Reason)
 		}
 	}
+	if !res.OpenLoop.Saturated || res.OpenLoop.SaturationWarning() == "" {
+		t.Errorf("dropped slots must mark the run saturated: %+v", res.OpenLoop)
+	}
 	failed := map[string]bool{}
 	for _, c := range res.Verdict.RateChecks {
 		failed[c.Stream] = !c.Passed

@@ -338,3 +338,66 @@ func TestOpenResultJSONShape(t *testing.T) {
 		t.Errorf("throughput: %v", th)
 	}
 }
+
+// Dropped slots set "saturated" and produce the warning; the verdict is NOT changed by it.
+func TestDroppedSlotsSetSaturatedWithoutChangingTheVerdict(t *testing.T) {
+	meta := Meta{Op: "mixed", OpenOpts: openOpts(0, 10*time.Second)}
+	op := Op{Name: "mixed", Primary: "mixed"}
+
+	clean := BuildOpenResult(op, meta, synthOpen(stream("read", 1000, 10000, 0), stream("add_view", 1500, 15000, 0)))
+	if clean.OpenLoop.Saturated || clean.OpenLoop.Streams[0].Saturated || clean.OpenLoop.SaturationWarning() != "" {
+		t.Fatalf("no dropped slots must not be saturated: %+v", clean.OpenLoop)
+	}
+	for _, n := range clean.Notes {
+		if strings.Contains(n, "SATURATED") {
+			t.Errorf("a clean run has the warning in its notes: %s", n)
+		}
+	}
+
+	o := synthOpen(stream("read", 1000, 10000, 0), stream("add_view", 1500, 15000, 0))
+	o.Streams[0].Dropped, o.Streams[1].Dropped = 34, 62 // 0.4% of the slots: well within 95% and 1%
+	sat := BuildOpenResult(op, meta, o)
+	if !sat.OpenLoop.Saturated || !sat.OpenLoop.Streams[0].Saturated || !sat.OpenLoop.Streams[1].Saturated {
+		t.Fatalf("dropped slots must set saturated: %+v", sat.OpenLoop)
+	}
+	if sat.Verdict.Passed != clean.Verdict.Passed || sat.Verdict.Reason != clean.Verdict.Reason || !sat.Verdict.Passed {
+		t.Errorf("the verdict must not change: clean %+v, saturated %+v", clean.Verdict, sat.Verdict)
+	}
+	w := sat.OpenLoop.SaturationWarning()
+	for _, want := range []string{"WARNING: SATURATED", "96 slots were dropped", "read 34", "add_view 62", "256 requests were already in flight", "does not change the pass/fail"} {
+		if !strings.Contains(w, want) {
+			t.Errorf("warning lacks %q: %s", want, w)
+		}
+	}
+	found := false
+	for _, n := range sat.Notes {
+		found = found || strings.Contains(n, "WARNING: SATURATED")
+	}
+	if !found {
+		t.Error("the warning is not in the result notes")
+	}
+	// only the stream that dropped slots is flagged
+	o2 := synthOpen(stream("read", 1000, 10000, 0), stream("add_view", 1500, 15000, 0))
+	o2.Streams[1].Dropped = 3
+	r2 := BuildOpenResult(op, meta, o2)
+	if r2.OpenLoop.Streams[0].Saturated || !r2.OpenLoop.Streams[1].Saturated || !r2.OpenLoop.Saturated {
+		t.Errorf("per-stream flags: %+v", r2.OpenLoop.Streams)
+	}
+	b, _ := json.Marshal(sat)
+	var m map[string]any
+	json.Unmarshal(b, &m)
+	ol := m["open_loop"].(map[string]any)
+	if ol["saturated"] != true || ol["streams"].([]any)[0].(map[string]any)["saturated"] != true {
+		t.Errorf("JSON: %v", ol)
+	}
+	b2, _ := json.Marshal(clean)
+	var m2 map[string]any
+	json.Unmarshal(b2, &m2)
+	if v, ok := m2["open_loop"].(map[string]any)["saturated"]; !ok || v != false {
+		t.Errorf("a clean run must say saturated: false, got %v (present=%t)", v, ok)
+	}
+	var nilLoop *OpenLoopResult
+	if nilLoop.SaturationWarning() != "" {
+		t.Error("a closed-loop result (no open_loop section) has no warning")
+	}
+}
