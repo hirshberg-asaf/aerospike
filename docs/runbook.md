@@ -126,3 +126,43 @@ The mixed run with the two new streams (they are off unless their rate is given)
 The delete pool of an open-loop run is sized from the rate and the duration (rate x time + 25% + 1,000 users),
 about 5,400 users at 50 per second. Every run deletes what it created and what it did not use, and the
 `notes` of its result file say how many users that was.
+
+## 8. The 10,000,000-user session (10M users, 1M active, 2M items)
+
+The customer's size. Needs about 23 GB per node (9M inactive users x 2,240 B, 1M active users about 2,435 B, 2M items x 176 B;
+arithmetic, not measured) plus headroom, and the primary index in memory. **Check the namespace's total and free storage
+and memory on the dashboards first.** `--truncate --yes` empties the users and items sets (the 1M data set and its tombstones
+go). Run it inside `screen`; the whole session takes roughly half an hour, the load itself about 2 to 3 minutes.
+
+    cd ~/aerospike; set -a; source .env; set +a; chmod +x recsvc-linux-amd64
+    ./recsvc-linux-amd64 version                       # the commit of the build you copied
+    sha256sum recsvc-linux-amd64 | cut -c1-16
+
+    ./recsvc-linux-amd64 stats                         # first: the baseline; do yesterday's 637,458 tombstones still exist?
+
+    ./recsvc-linux-amd64 load --users 10000000 --items 2000000 --truncate --yes
+    ./recsvc-linux-amd64 verify --users 10000000 --sample 5000
+    ./recsvc-linux-amd64 stats                         # expect about 2,260 bytes per user on average
+
+    # single operations, closed loop (reads first, on the freshly loaded data)
+    COMMON="--users 10000000 --active-users 1000000 --items 2000000 --concurrency 16 --duration 30s --warmup 5s"
+    ./recsvc-linux-amd64 bench --op read $COMMON
+    ./recsvc-linux-amd64 bench --op read --tags=false $COMMON
+    ./recsvc-linux-amd64 bench --op add_view $COMMON
+    ./recsvc-linux-amd64 bench --op set_pref $COMMON
+    COMMON_CD="--users 10000000 --active-users 1000000 --items 2000000 --concurrency 8 --duration 10s --warmup 2s"
+    ./recsvc-linux-amd64 bench --op create_user $COMMON_CD --pool-users 300000
+    ./recsvc-linux-amd64 bench --op delete_user $COMMON_CD --pool-users 400000
+    ./recsvc-linux-amd64 verify --users 10000000 --sample 5000
+    ./recsvc-linux-amd64 stats
+
+    # mixed, open loop: the peak with the 50/s burst of creates and deletes, then 1.5 x
+    MIXED="--op mixed --users 10000000 --active-users 1000000 --items 2000000 --duration 60s --warmup 10s --create-rate 50 --delete-rate 50"
+    ./recsvc-linux-amd64 bench $MIXED
+    ./recsvc-linux-amd64 bench $MIXED --scale 1.5
+    ./recsvc-linux-amd64 verify --users 10000000 --sample 5000
+    ./recsvc-linux-amd64 stats
+
+Leave `--create-rate 50 --delete-rate 50` out of `$MIXED` to run the three-stream mix of the earlier 1M runs A and C. A run in
+which slots were dropped prints a `WARNING: SATURATED` line and has `saturated: true` in `open_loop`; it still passes or fails
+by the rate and error rules. Copy only the JSON files back: `scp -J ... 'ubuntu@<client>:~/aerospike/results/*.json' results/`.

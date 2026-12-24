@@ -11,6 +11,13 @@
 
 Limits: single 60 s runs, 100,000 active users, no repetition, no 10M-user data set.
 
+## The three 1.5 x runs in one table
+`docs/mixed-1.5x-runs.md`: read p99 3.13 / 3.48 / 3.33 ms, a stall interval in each run, 99 dropped slots in run C. Dropped slots now set
+`open_loop.saturated` and print a WARNING (the pass/fail rule is unchanged). No GC or scheduler statistics (decided).
+
+## The 10M-user session
+Commands in `docs/runbook.md` section 8.
+
 ## Suggested next experiments (not run)
 0. DONE (third 1.5 x run, `docs/mixed-1.5x-rerun-output.txt`): without the create and delete streams the read p99 is 3.33 ms,
    close to the 3.48 ms WITH them; so the new streams are not the cause. The read p99 at 1.5 x is 3.1 to 3.5 ms in three runs.
