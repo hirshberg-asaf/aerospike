@@ -1,0 +1,138 @@
+package bench
+
+import (
+	"errors"
+	"fmt"
+	"io"
+	"math/rand"
+	"sync"
+	"sync/atomic"
+	"time"
+
+	"github.com/hirshberg-asaf/aerospike/internal/metrics"
+)
+
+// Options of one run. The run lasts Warmup + Duration; only Duration is measured.
+type Options struct {
+	Concurrency int
+	Duration    time.Duration // measured time
+	Warmup      time.Duration // not recorded
+	Interval    time.Duration // interval statistics, default 5s
+	Seed        int64
+	Progress    io.Writer // interval lines (stderr); nil disables
+}
+
+// Interval is one interval of the time series.
+type Interval struct {
+	AtSec     float64 `json:"at_sec"`
+	Phase     string  `json:"phase"` // "warmup" or "measure"
+	Calls     int64   `json:"calls"`
+	OpsPerSec float64 `json:"ops_per_sec"`
+	P99US     int64   `json:"p99_us"`
+	Errors    int64   `json:"errors"`
+}
+
+// Outcome is the raw outcome of a run, before it is turned into the result file.
+type Outcome struct {
+	StartUTC, EndUTC time.Time
+	Measured         time.Duration
+	Snapshot         metrics.Snapshot // the measured window only
+	Intervals        []Interval
+	CPU              time.Duration // process CPU during the measured window
+	CPUUtilization   float64
+	TotalCalls       int64 // including warmup
+}
+
+// Run drives op with Concurrency closed-loop workers (one outstanding call each).
+// rec is the recorder the decorators in env feed; Run resets it when the warmup
+// ends, so the snapshot in the Outcome covers only the measured window.
+func Run(op Op, env *Env, rec *metrics.Recorder, opts Options) (*Outcome, error) {
+	if opts.Concurrency <= 0 || opts.Duration <= 0 || opts.Warmup < 0 {
+		return nil, errors.New("bench: concurrency and duration must be positive, warmup non-negative")
+	}
+	if opts.Interval <= 0 {
+		opts.Interval = 5 * time.Second
+	}
+	if op.Check != nil {
+		if err := op.Check(env); err != nil {
+			return nil, fmt.Errorf("bench: %s: %w", op.Name, err)
+		}
+	}
+
+	ivl := metrics.NewRecorder() // per-interval statistics of the whole call, reset on every tick
+	var stop atomic.Bool
+	var total atomic.Int64
+	var wg sync.WaitGroup
+	start := time.Now()
+	for i := 0; i < opts.Concurrency; i++ {
+		w := &Worker{ID: i, Env: env, Rng: rand.New(rand.NewSource(opts.Seed*1_000_003 + int64(i)))}
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for !stop.Load() {
+				t0 := time.Now()
+				err := op.Run(w)
+				ivl.Record(op.Name, time.Since(t0), err)
+				total.Add(1)
+			}
+		}()
+	}
+
+	out := &Outcome{StartUTC: start.UTC()}
+	phase := "warmup"
+	var cpu0 time.Duration
+	var measureStart time.Time
+	beginMeasure := func() {
+		rec.Snapshot(true) // drop the warmup from the cumulative statistics
+		cpu0 = processCPU()
+		measureStart = time.Now()
+		phase = "measure"
+	}
+	var warmC <-chan time.Time
+	if opts.Warmup > 0 {
+		t := time.NewTimer(opts.Warmup)
+		defer t.Stop()
+		warmC = t.C
+	} else {
+		beginMeasure()
+	}
+	endT := time.NewTimer(opts.Warmup + opts.Duration)
+	defer endT.Stop()
+	tick := time.NewTicker(opts.Interval)
+	defer tick.Stop()
+
+	var measureEnd time.Time
+	var cpu1 time.Duration
+loop:
+	for {
+		select {
+		case <-tick.C:
+			s := ivl.Snapshot(true)
+			o, _ := s.Op(op.Name)
+			iv := Interval{
+				AtSec: time.Since(start).Seconds(), Phase: phase, Calls: o.Count,
+				OpsPerSec: float64(o.Count) / s.Elapsed.Seconds(), P99US: o.P99, Errors: o.Errors(),
+			}
+			out.Intervals = append(out.Intervals, iv)
+			if opts.Progress != nil {
+				fmt.Fprintf(opts.Progress, "[%-7s %6.1fs] ops/s=%.0f p99=%dus errors=%d\n", iv.Phase, iv.AtSec, iv.OpsPerSec, iv.P99US, iv.Errors)
+			}
+		case <-warmC:
+			beginMeasure()
+		case <-endT.C:
+			measureEnd = time.Now()
+			cpu1 = processCPU()
+			break loop
+		}
+	}
+	stop.Store(true)
+	wg.Wait()
+
+	out.EndUTC = time.Now().UTC()
+	out.Measured = measureEnd.Sub(measureStart)
+	out.Snapshot = rec.Snapshot(false)
+	out.CPU = cpu1 - cpu0
+	out.CPUUtilization = cpuUtilization(out.CPU, out.Measured)
+	out.TotalCalls = total.Load()
+	return out, nil
+}

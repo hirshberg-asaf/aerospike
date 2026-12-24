@@ -24,8 +24,10 @@ func main() {
 		err = runVerify(os.Args[2:])
 	case "inspect":
 		err = runInspect(os.Args[2:])
-	case "load", "bench":
-		err = fmt.Errorf("%q is not implemented yet", os.Args[1])
+	case "load":
+		err = runLoad(os.Args[2:])
+	case "bench":
+		err = runBench(os.Args[2:])
 	case "version":
 		fmt.Println(gitCommit)
 	default:
