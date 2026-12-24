@@ -1,0 +1,129 @@
+{
+  "schema": 1,
+  "run": {
+    "op": "delete_user",
+    "concurrency": 8,
+    "duration_sec": 10,
+    "warmup_sec": 2,
+    "measured_sec": 10.000071582,
+    "start_utc": "2026-12-24T11:28:17Z",
+    "end_utc": "2026-12-24T11:28:29Z",
+    "seed": 1,
+    "git_commit": "d1a7d77",
+    "go_version": "go1.26.0",
+    "gomaxprocs": 8,
+    "num_cpu": 8,
+    "nproc": 8
+  },
+  "dataset": {
+    "users": 1000000,
+    "active_users": 100000,
+    "items": 200000
+  },
+  "effective_client_policies": {
+    "batch_total_timeout_ms": 100,
+    "commit_level": "COMMIT_ALL",
+    "conn_queue_size": 256,
+    "durable_delete": true,
+    "limit_conns_to_queue": true,
+    "max_retries_read": 2,
+    "max_retries_write": 0,
+    "min_conns_per_node": 64,
+    "read_mode_ap": "ONE",
+    "read_replica": "SEQUENCE",
+    "read_total_timeout_ms": 100,
+    "record_ttl": "never_expire",
+    "write_total_timeout_ms": 200
+  },
+  "config_redacted": "seeds=2-hosts-configured namespace=ecom03 users_set=users items_set=items auth=false durable_delete=true read_timeout_ms=100 write_timeout_ms=200 conn_queue=256 min_conns=64 commit_level=all",
+  "throughput": {
+    "primary_metric": "delete_user",
+    "calls": 192242,
+    "ok": 192242,
+    "timeout": 0,
+    "not_found": 0,
+    "other": 0,
+    "ok_ops_per_sec": 19224.062390316598,
+    "calls_per_sec": 19224.062390316598
+  },
+  "latency_us": [
+    {
+      "name": "delete_user",
+      "count": 192242,
+      "ok": 192242,
+      "timeout": 0,
+      "not_found": 0,
+      "other": 0,
+      "p50_us": 389,
+      "p90_us": 621,
+      "p99_us": 843,
+      "p99_9_us": 1028,
+      "max_us": 3631
+    }
+  ],
+  "client_saturation": {
+    "process_cpu_seconds": 5.420255,
+    "cpu_utilization": 0.06775270251260487,
+    "cores": 8
+  },
+  "intervals": [
+    {
+      "at_sec": 2.000179644,
+      "length_sec": 2.000111011,
+      "phase": "warmup",
+      "calls": 40468,
+      "ops_per_sec": 20232.87696404767,
+      "p99_us": 814,
+      "errors": 0
+    },
+    {
+      "at_sec": 7.000350271,
+      "length_sec": 5.000147972,
+      "phase": "measure",
+      "calls": 98898,
+      "ops_per_sec": 19779.014651928785,
+      "p99_us": 823,
+      "errors": 0
+    },
+    {
+      "at_sec": 12.000682786,
+      "length_sec": 5.000303224,
+      "phase": "measure",
+      "calls": 93336,
+      "ops_per_sec": 18666.06800003935,
+      "p99_us": 863,
+      "errors": 0
+    }
+  ],
+  "verdict": {
+    "error_rate": 0,
+    "error_rate_threshold": 0.01,
+    "error_rate_exceeded": false,
+    "passed": true,
+    "reason": "0 of 192242 calls failed (0.00%), within the 1% allowed"
+  },
+  "host_cpu": {
+    "source": "/proc/stat",
+    "user_pct": 3.22075889946538,
+    "nice_pct": 0,
+    "system_pct": 2.673099491459121,
+    "idle_pct": 93.21945494849393,
+    "iowait_pct": 0,
+    "irq_pct": 0,
+    "softirq_pct": 0.8866866605815621,
+    "steal_pct": 0,
+    "context_switches_per_sec": 66339.40719755676,
+    "interrupts_per_sec": 49466.81057190587,
+    "loadavg_at_end": [
+      0.24,
+      0.06,
+      0.06
+    ],
+    "cpu_model": "Intel(R) Xeon(R) Platinum 8488C"
+  },
+  "notes": [
+    "closed loop: one outstanding call per worker; under overload it under-reports latency (coordinated omission); use --rate or --op mixed for an open-loop fixed-rate run",
+    "the latency of every call is recorded, including failed ones (timeouts appear in the tail)",
+    "delete_user: 400000 users were created beforehand (setup, outside the measured window, preferences of the standard size, no views); the run took 232710 of them and deleted them with the configured delete (durable_delete=true); the other 167290 were deleted afterwards"
+  ]
+}
