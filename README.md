@@ -43,7 +43,8 @@ text contains node addresses.
   overloaded a closed loop under-reports latency (coordinated omission). For a fixed request rate use the
   **open-loop** mode (`--op mixed` for the customer's peak mix, or `--rate N` for one operation): requests
   are issued on a schedule and every latency is measured from the scheduled start, so queueing is counted.
-  See `docs/runbook.md` section 6.
+  See `docs/runbook.md` section 6. `create_user` and `delete_user` can be run on their own or as the `--create-rate` and
+  `--delete-rate` streams of the mixed run (`docs/runbook.md` section 7, assumptions in `docs/workload-assumptions.md`).
 - **Check the client before blaming the servers.** Every result file has a `client_saturation`
   section (process CPU time divided by wall time and cores). If it is high, the client may be the
   limit; a note is added above 70%.

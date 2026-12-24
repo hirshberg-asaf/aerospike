@@ -18,5 +18,7 @@ Limits: single 60 s runs, 100,000 active users, no repetition, no 10M-user data 
    same data, against the read stream of the mixed runs.
 4. Server-side view for the timestamps in the result files (the tool collects no server metrics).
 
-## Not started (by instruction)
-`create_user` and `delete_user` operations.
+## Task 2: create_user and delete_user, and the full mixed run (built, NOT yet run on the cluster)
+`bench --op create_user`, `bench --op delete_user` (closed loop or `--rate`), and `--create-rate` / `--delete-rate` in
+the mixed run (off by default). The rate assumption (about 100,000 per day each, bursts of 50 per second) is in
+`docs/workload-assumptions.md`; the commands are in `docs/runbook.md` section 7.

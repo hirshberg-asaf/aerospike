@@ -99,3 +99,30 @@ SCHEDULED START (`open_loop.streams[].latency_from_scheduled_start_us`, the one 
 the service time and the issue delay (how late the generator itself was), dropped and late slots, and `host_cpu`
 (steal and idle) with `nproc` and `gomaxprocs`. If a run fails because a stream is below 95%, the reason names the
 stream; at 1.5 x that is information about the limit, not necessarily a defect.
+
+## 7. create_user and delete_user
+
+Users are created and deleted in two ID ranges between the loaded users and the reserved range; the rate
+assumption is in `docs/workload-assumptions.md` (about 100,000 per day each, bursts of up to 50 per second).
+
+Closed loop, each new operation on its own (about 12 s each). `create_user` stops when `--pool-users` users
+exist and `delete_user` first creates `--pool-users` users (setup, outside the measured window), so the data
+added is bounded: 300,000 users are about 0.67 GB and 400,000 about 0.9 GB per node, temporarily. Check the
+namespace has that room first. If the pool runs out before the duration, the run ends early and says so.
+
+    COMMON="--users 1000000 --active-users 100000 --items 200000 --concurrency 8 --duration 10s --warmup 2s"
+    ./recsvc-linux-amd64 bench --op create_user $COMMON --pool-users 300000
+    ./recsvc-linux-amd64 bench --op delete_user $COMMON --pool-users 400000
+    ./recsvc-linux-amd64 stats        # users must be back at 1,000,000 objects; the tombstones have grown
+
+The mixed run with the two new streams (they are off unless their rate is given):
+
+    COMMON="--op mixed --users 1000000 --active-users 100000 --items 200000 --duration 60s --warmup 10s"
+    ./recsvc-linux-amd64 bench $COMMON --create-rate 50 --delete-rate 50                  # the peak plus the burst
+    ./recsvc-linux-amd64 bench $COMMON --create-rate 50 --delete-rate 50 --scale 1.5      # 1.5 x everything, 75 per second each
+    ./recsvc-linux-amd64 verify --users 1000000 --sample 5000
+    ./recsvc-linux-amd64 stats
+
+The delete pool of an open-loop run is sized from the rate and the duration (rate x time + 25% + 1,000 users),
+about 5,400 users at 50 per second. Every run deletes what it created and what it did not use, and the
+`notes` of its result file say how many users that was.
