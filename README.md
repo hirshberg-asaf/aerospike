@@ -14,7 +14,7 @@ service, synthetic data, tests, `recsvc check`, metrics, the 13-step demo). `loa
 
 ## Layout
 
-- `cmd/recsvc` the CLI: `check`, `demo`, `load`, `bench`, `verify`, `inspect`, `version`
+- `cmd/recsvc` the CLI: `check`, `demo`, `load`, `bench`, `verify`, `inspect`, `stats`, `version`
 - `cmd/spike` the validation spike: a throwaway program that proved the map, rank,
   batch and record-exists behavior against the real cluster before the store layer was
   written. Its output is in `docs/spike-output.txt`, its conclusions in `docs/ai-use-log.md`.

@@ -36,6 +36,23 @@ the server's object count per set and per node, and writes `results/load-<timest
 Each bench prints `bench: PASS` and exits 0 only if at most 1% of its calls failed. Interval lines go
 to stderr. If `client CPU utilization` is high, check the client before attributing limits to the servers.
 
+## 3b. Record-size calibration (after any change of the synth shape; the old data has the old shape)
+
+The preferences shape changed in the commit that introduced `recsvc stats`: records loaded before it fail
+`verify`'s structure check. Reload with `--truncate --yes` first.
+
+    ./recsvc-linux-amd64 load --users 10000 --items 2000 --active-fraction 0 --truncate --yes   # inactive users
+    ./recsvc-linux-amd64 load --users 10000 --items 2000 --active-fraction 1 --truncate --yes   # active users, 5 to 20 views
+    # steady state: every active user at 20 views, then check that set_pref does not change the size
+    ./recsvc-linux-amd64 bench --op add_view --users 10000 --active-users 10000 --items 2000 --concurrency 16 --duration 15s --warmup 3s
+    ./recsvc-linux-amd64 stats
+    ./recsvc-linux-amd64 bench --op set_pref --users 10000 --active-users 10000 --items 2000 --concurrency 16 --duration 15s --warmup 3s
+    ./recsvc-linux-amd64 stats
+    ./recsvc-linux-amd64 verify --users 10000 --sample 2000
+
+`bytes/record` is `data_used_bytes / objects` per node. Two loads in the same second now get different result
+file names (`-2`, `-3`).
+
 ## 4. Only after all of the above pass: the 1,000,000-user load
 
     ./recsvc-linux-amd64 load --users 1000000 --items 200000 --truncate --yes
