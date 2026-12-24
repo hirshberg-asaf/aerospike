@@ -8,6 +8,8 @@ import (
 
 	as "github.com/aerospike/aerospike-client-go/v8"
 	astypes "github.com/aerospike/aerospike-client-go/v8/types"
+
+	"github.com/hirshberg-asaf/aerospike/internal/config"
 )
 
 // addressLike matches IPv4 addresses, host:port pairs and the dotted host names
@@ -98,5 +100,26 @@ func TestResultCodeCoversSentinelAndRegularErrors(t *testing.T) {
 				t.Errorf("SafeError = %q", got)
 			}
 		})
+	}
+}
+
+func TestEffectivePoliciesAreReadable(t *testing.T) {
+	for commit, want := range map[string]string{"all": "COMMIT_ALL", "master": "COMMIT_MASTER"} {
+		cfg := &config.Config{
+			Seeds: []string{"seed-a:3000"}, Namespace: "ns", UsersSet: "u", ItemsSet: "i", DurableDelete: true,
+			ReadTimeoutMS: 100, WriteTimeoutMS: 200, ConnQueueSize: 256, MinConnsPerNode: 64, CommitLevel: commit,
+		}
+		eff := NewPolicies(cfg).Effective()
+		if eff["commit_level"] != want {
+			t.Errorf("commit level %q is reported as %v, want %s", commit, eff["commit_level"], want)
+		}
+		if eff["durable_delete"] != true || eff["read_total_timeout_ms"] != int64(100) || eff["write_total_timeout_ms"] != int64(200) {
+			t.Errorf("effective values: %v", eff)
+		}
+		for k, v := range eff {
+			if s, ok := v.(string); ok && addressLike.MatchString(s) {
+				t.Errorf("%s = %q looks like an address", k, s)
+			}
+		}
 	}
 }

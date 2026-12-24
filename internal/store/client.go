@@ -77,7 +77,7 @@ func (p *Policies) Effective() map[string]any {
 		"conn_queue_size":        p.Client.ConnectionQueueSize,
 		"min_conns_per_node":     p.Client.MinConnectionsPerNode,
 		"limit_conns_to_queue":   p.Client.LimitConnectionsToQueueSize,
-		"commit_level":           fmt.Sprint(p.Write.CommitLevel),
+		"commit_level":           commitLevelName(p.Write.CommitLevel),
 		"durable_delete":         p.Delete.DurableDelete,
 		"batch_total_timeout_ms": p.Batch.TotalTimeout.Milliseconds(),
 		"read_replica":           fmt.Sprint(p.Read.ReplicaPolicy),
@@ -86,6 +86,18 @@ func (p *Policies) Effective() map[string]any {
 		"max_retries_write":      p.Write.MaxRetries,
 		"record_ttl":             "never_expire",
 	}
+}
+
+// commitLevelName gives the commit level a readable name: the client prints the
+// bare number (COMMIT_ALL is 0), which says nothing in a result file.
+func commitLevelName(c as.CommitLevel) string {
+	switch c {
+	case as.COMMIT_ALL:
+		return "COMMIT_ALL"
+	case as.COMMIT_MASTER:
+		return "COMMIT_MASTER"
+	}
+	return fmt.Sprintf("unknown(%d)", int(c))
 }
 
 // Connect opens a client against the configured seeds. Errors are sanitized:
