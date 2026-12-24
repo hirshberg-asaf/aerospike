@@ -38,13 +38,28 @@ type Worker struct {
 	Env *Env
 }
 
-// Op is one benchmarkable operation.
+// StreamSpec names one stream of a mixed operation: which registered operation it
+// runs, at which default rate (requests per second) and under which flag the rate
+// can be changed.
+type StreamSpec struct {
+	Name        string
+	Op          string
+	DefaultRate float64
+	Flag        string
+}
+
+// Op is one benchmarkable operation. A plain operation has a Run function and
+// can run closed loop (workers, one outstanding call each) or open loop (a fixed
+// request rate, see openloop.go). A mixed operation has Streams instead of Run:
+// it runs only open loop, several registered operations at once, each at its own
+// rate.
 type Op struct {
 	Name string
 	// Primary is the recorder name (see package metrics) whose counts and errors
 	// define throughput and the error rate of a run of this operation.
 	Primary string
 	Run     func(w *Worker) error
+	Streams []StreamSpec
 	// Check validates the Env for this operation before the run starts.
 	Check func(env *Env) error
 }
@@ -58,8 +73,8 @@ var (
 func Register(op Op) {
 	regMu.Lock()
 	defer regMu.Unlock()
-	if op.Name == "" || op.Run == nil || op.Primary == "" {
-		panic("bench: an operation needs a name, a primary metric and a Run function")
+	if op.Name == "" || op.Primary == "" || (op.Run == nil && len(op.Streams) == 0) {
+		panic("bench: an operation needs a name, a primary metric and either a Run function or streams")
 	}
 	if _, dup := registry[op.Name]; dup {
 		panic("bench: duplicate operation " + op.Name)
@@ -133,6 +148,40 @@ func init() {
 		},
 		Run: func(w *Worker) error {
 			return w.Env.Users.SetPreferences(w.Rng.Int63n(w.Env.Active), w.Env.PrefsPool[w.Rng.Intn(len(w.Env.PrefsPool))])
+		},
+	})
+}
+
+// the customer's peak rates, per stream, in requests per second
+const (
+	PeakReadRate    = 10_000
+	PeakAddViewRate = 15_000
+	PeakSetPrefRate = 1_000
+)
+
+func init() {
+	// mixed: the customer's peak as three simultaneous open-loop streams, each on
+	// active users only (the sub-operations are the plain ones above).
+	Register(Op{
+		Name:    "mixed",
+		Primary: "mixed",
+		Streams: []StreamSpec{
+			{Name: "read", Op: "read", DefaultRate: PeakReadRate, Flag: "read-rate"},
+			{Name: "add_view", Op: "add_view", DefaultRate: PeakAddViewRate, Flag: "add-view-rate"},
+			{Name: "set_pref", Op: "set_pref", DefaultRate: PeakSetPrefRate, Flag: "set-pref-rate"},
+		},
+		Check: func(env *Env) error {
+			if !env.WithTags {
+				return fmt.Errorf("mixed reads with tags")
+			}
+			for _, name := range []string{"read", "add_view", "set_pref"} {
+				if op, ok := Lookup(name); ok && op.Check != nil {
+					if err := op.Check(env); err != nil {
+						return fmt.Errorf("%s: %w", name, err)
+					}
+				}
+			}
+			return nil
 		},
 	})
 }

@@ -51,13 +51,19 @@ func short(c int) Options {
 
 func TestRegistryHasTheThreeOpsAndIsExtensible(t *testing.T) {
 	names := Names()
-	if !reflect.DeepEqual(names, []string{"add_view", "read", "set_pref"}) {
+	if !reflect.DeepEqual(names, []string{"add_view", "mixed", "read", "set_pref"}) {
 		t.Fatalf("names = %v", names)
 	}
 	for _, n := range names {
-		if op, ok := Lookup(n); !ok || op.Primary == "" || op.Run == nil {
-			t.Errorf("%s: %+v", n, op)
+		op, ok := Lookup(n)
+		if !ok || op.Primary == "" || (op.Run == nil) == (len(op.Streams) == 0) {
+			t.Errorf("%s: %+v (an operation has a Run function or streams, not both and not neither)", n, op)
 		}
+	}
+	if mixed, _ := Lookup("mixed"); len(mixed.Streams) != 3 || mixed.Run != nil {
+		t.Errorf("mixed: %+v", mixed)
+	} else if _, err := Run(mixed, &Env{Active: 1, Items: 1}, metrics.NewRecorder(), short(1)); err == nil {
+		t.Error("a mixed operation must not run closed loop")
 	}
 	if _, ok := Lookup("nope"); ok {
 		t.Error("unknown op found")
@@ -396,5 +402,32 @@ func TestNextFreePathNeverOverwrites(t *testing.T) {
 	WriteJSON(second, 2)
 	if third := NextFreePath(p); third != dir+"/load-20261224T092143Z-3.json" {
 		t.Fatalf("third = %s", third)
+	}
+}
+
+// Closed-loop results keep their shape: the additive open-loop fields are absent.
+func TestClosedLoopResultHasNoOpenLoopFields(t *testing.T) {
+	f := newFixture(t, 100, 10, 50, true)
+	op, _ := Lookup("read")
+	out, err := Run(op, f.env, f.rec, short(2))
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, _ := json.Marshal(BuildResult(op, Meta{Op: "read", Opts: short(2)}, out))
+	var m map[string]any
+	json.Unmarshal(b, &m)
+	if _, has := m["open_loop"]; has {
+		t.Error("a closed-loop result has an open_loop section")
+	}
+	run := m["run"].(map[string]any)
+	if _, has := run["mode"]; has {
+		t.Error("a closed-loop result has run.mode")
+	}
+	if run["nproc"] == nil || run["gomaxprocs"] == nil || run["num_cpu"] == nil {
+		t.Errorf("run: %v", run)
+	}
+	v := m["verdict"].(map[string]any)
+	if _, has := v["rate_checks"]; has {
+		t.Error("a closed-loop verdict has rate_checks")
 	}
 }

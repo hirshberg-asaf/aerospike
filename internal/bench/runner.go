@@ -39,6 +39,7 @@ type Outcome struct {
 	Measured         time.Duration
 	Snapshot         metrics.Snapshot // the measured window only
 	Intervals        []Interval
+	Host             *HostCPU      // whole-machine CPU during the measured window (/proc/stat), nil where unavailable
 	CPU              time.Duration // process CPU during the measured window
 	CPUUtilization   float64
 	TotalCalls       int64 // including warmup
@@ -53,6 +54,9 @@ func Run(op Op, env *Env, rec *metrics.Recorder, opts Options) (*Outcome, error)
 	}
 	if opts.Interval <= 0 {
 		opts.Interval = 5 * time.Second
+	}
+	if op.Run == nil {
+		return nil, fmt.Errorf("bench: %s runs only open loop (use a request rate)", op.Name)
 	}
 	if op.Check != nil {
 		if err := op.Check(env); err != nil {
@@ -105,6 +109,7 @@ func Run(op Op, env *Env, rec *metrics.Recorder, opts Options) (*Outcome, error)
 	}
 	var cpu0 time.Duration
 	var measureStart time.Time
+	var host *hostWindow
 	beginMeasure := func() {
 		if opts.Warmup > 0 {
 			emit("warmup") // close the (possibly partial) warmup interval, so no interval mixes the two phases
@@ -112,6 +117,7 @@ func Run(op Op, env *Env, rec *metrics.Recorder, opts Options) (*Outcome, error)
 		tick.Reset(opts.Interval) // measured intervals start exactly where the measured window starts
 		rec.Snapshot(true)        // drop the warmup from the cumulative statistics
 		cpu0 = processCPU()
+		host = beginHost()
 		measureStart = time.Now()
 		phase = "measure"
 	}
@@ -138,6 +144,7 @@ loop:
 		case <-endT.C:
 			measureEnd = time.Now()
 			cpu1 = processCPU()
+			out.Host = host.End()
 			emit(phase) // the last interval: the final tick and the end of the run often coincide
 			break loop
 		}

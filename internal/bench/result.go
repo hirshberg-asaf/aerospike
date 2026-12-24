@@ -30,11 +30,16 @@ type Result struct {
 	ClientSaturation Saturation           `json:"client_saturation"`
 	Intervals        []Interval           `json:"intervals"`
 	Verdict          Verdict              `json:"verdict"`
-	Notes            []string             `json:"notes,omitempty"`
+	// Additive fields, absent when not applicable (a closed-loop result has no
+	// open_loop section; host_cpu is absent where /proc/stat cannot be read).
+	OpenLoop *OpenLoopResult `json:"open_loop,omitempty"`
+	HostCPU  *HostCPU        `json:"host_cpu,omitempty"`
+	Notes    []string        `json:"notes,omitempty"`
 }
 
 type RunInfo struct {
 	Op          string  `json:"op"`
+	Mode        string  `json:"mode,omitempty"`           // "open_loop"; absent for closed-loop runs
 	ReadTags    *bool   `json:"read_with_tags,omitempty"` // only for ops where it applies
 	Concurrency int     `json:"concurrency"`
 	DurationSec float64 `json:"duration_sec"`
@@ -47,6 +52,7 @@ type RunInfo struct {
 	GoVersion   string  `json:"go_version"`
 	GoMaxProcs  int     `json:"gomaxprocs"`
 	NumCPU      int     `json:"num_cpu"`
+	Nproc       int     `json:"nproc"` // what the nproc command prints (same value as num_cpu); next to gomaxprocs on purpose
 }
 
 type Dataset struct {
@@ -80,6 +86,18 @@ type Verdict struct {
 	Exceeded           bool    `json:"error_rate_exceeded"`
 	Passed             bool    `json:"passed"`
 	Reason             string  `json:"reason"`
+	// Open-loop runs only: every stream must achieve at least RateThreshold of its target.
+	RateThreshold float64     `json:"rate_threshold,omitempty"`
+	RateChecks    []RateCheck `json:"rate_checks,omitempty"`
+}
+
+// RateCheck is the achieved-versus-target check of one stream.
+type RateCheck struct {
+	Stream   string  `json:"stream"`
+	Target   float64 `json:"target_per_sec"`
+	Achieved float64 `json:"achieved_ok_per_sec"`
+	Fraction float64 `json:"fraction_of_target"`
+	Passed   bool    `json:"passed"`
 }
 
 // Meta is what the caller knows and the runner does not.
@@ -87,6 +105,7 @@ type Meta struct {
 	Op, GitCommit, ConfigRedacted string
 	ReadWithTags                  *bool
 	Opts                          Options
+	OpenOpts                      OpenOptions // set for open-loop runs
 	Dataset                       Dataset
 	Policies                      map[string]any
 	Notes                         []string
@@ -100,8 +119,9 @@ func BuildResult(op Op, m Meta, o *Outcome) *Result {
 			Op: m.Op, ReadTags: m.ReadWithTags, Concurrency: m.Opts.Concurrency,
 			DurationSec: m.Opts.Duration.Seconds(), WarmupSec: m.Opts.Warmup.Seconds(), MeasuredSec: o.Measured.Seconds(),
 			StartUTC: o.StartUTC.Format(time.RFC3339), EndUTC: o.EndUTC.Format(time.RFC3339), Seed: m.Opts.Seed,
-			GitCommit: m.GitCommit, GoVersion: runtime.Version(), GoMaxProcs: runtime.GOMAXPROCS(0), NumCPU: runtime.NumCPU(),
+			GitCommit: m.GitCommit, GoVersion: runtime.Version(), GoMaxProcs: runtime.GOMAXPROCS(0), NumCPU: runtime.NumCPU(), Nproc: nproc(),
 		},
+		HostCPU: o.Host,
 		Dataset: m.Dataset, Policies: m.Policies, Config: m.ConfigRedacted,
 		Latency:   o.Snapshot.Ops,
 		Intervals: o.Intervals,
