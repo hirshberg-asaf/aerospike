@@ -27,20 +27,23 @@ No record TTL (written with "never expire"). The key digest is used; `SendKey` i
 - Which entries the server keeps among equal timestamps at the trim boundary is not specified and not asserted. Observed once on the cluster: it kept the 20 highest item IDs. The integration test only logs it.
 - Concurrency of `AddView` and `DeleteUser` on one user is checked by an integration test (20 rounds, no resurrected record); see `docs/ai-use-log.md` for how strong that evidence is.
 
-## Synthetic data sizes (first datapoint; calibration not finished)
+## Synthetic data sizes (measured on the cluster; reconciliation pending)
 
-`internal/synth` generates preferences with a target of about 1.5 KB. Measured on the cluster after
-a load of 10,000 users (1,000 of them active, with views) and 2,000 items:
+`internal/synth` generates preferences with a target of about 1.5 KB. Measured after loads of 10,000
+users and 2,000 items (`data_used_bytes` per node divided by `objects`; each of the two nodes holds a
+copy of every record, RF 2, and the server's `objects` counter counts every stored copy):
 
-| | per node | records | bytes per record |
-|---|---|---|---|
-| users set, `data_used_bytes` | 14,980,032 | 10,000 | **1,498** (average over active and inactive users) |
-| items set, `data_used_bytes` | 353,344 | 2,000 | **176.7** |
+| Record | bytes per record |
+|---|---|
+| inactive user (no views) | 1,481.6 |
+| active user, 12.44 views on average | 1,645.0 |
+| one view entry | 13.1 |
+| active user with 20 views (derived) | about 1,744 |
+| catalog item (10 tags) | 176.0 |
 
-Each of the two nodes holds a copy of every record (RF 2), and the server's `objects` counter counts
-every stored copy. The figures may include the tombstones the sets still held. They are averages:
-the plan's targets (a non-active user about 1.5 to 1.6 KB, an active user about 2 KB; the customer
-states about 2.5 KB per user) need the split, which comes from two small loads with
-`--active-fraction 0` and `--active-fraction 1` and the same arithmetic. Until then, treat the
-active-user size as unknown. The JSON length of the generated prefs on the development machine
-(1,547 bytes) is a different quantity and should not be compared with these figures.
+A view is two small integers, so views add little: even 20 of them add only about 260 bytes. The plan's
+targets (inactive 1.5 to 1.6 KB, active about 2 KB; the customer states about 2.5 KB per user) cannot both be
+met by changing the preferences alone, and no change has been made yet. Benchmarks touch only active users, so
+the active size sets the bytes per read and per write. The JSON length of the generated prefs on the
+development machine (1,547 bytes) is a different quantity and must not be compared with these figures.
+`data_used_bytes` includes tombstones (48 bytes each); the calibration loads had none.

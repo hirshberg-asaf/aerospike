@@ -1,0 +1,30 @@
+Calibration loads on the client machine against the real cluster (server build 8.2.1.0, 2 nodes,
+RF 2, namespace ecom03), binary recsvc 2a1078a. Two back-to-back runs; shell prompt lines removed;
+the load progress and latency tables are shortened. No addresses.
+NOTE: both runs printed the same result file name (they started in the same second), so the second
+overwrote the first run's JSON. This console output is the only record of run 1. Fixed afterwards
+(see docs/ai-use-log.md).
+
+=== recsvc load --users 10000 --items 2000 --active-fraction 0 --truncate --yes ===
+load: 10000 users (0 active, with views), 2000 items, 64 workers
+load: done in 130ms: 10000 users, 2000 items, 0 views written, 0 errors
+load: server object count of set "users" (10000 records written):
+  node 1/2: objects=10000 tombstones=0 data_used_bytes=14815808
+  node 2/2: objects=10000 tombstones=0 data_used_bytes=14815808
+  sum over nodes: 20000, matches the 10000 records written x replication factor 2 (the counter counts every stored copy)
+load: server object count of set "items" (2000 records written):
+  node 1/2: objects=2000 tombstones=0 data_used_bytes=352000
+  node 2/2: objects=2000 tombstones=0 data_used_bytes=352000
+  sum over nodes: 4000, matches the 2000 records written x replication factor 2 (the counter counts every stored copy)
+
+=== recsvc load --users 10000 --items 2000 --active-fraction 1 --truncate --yes ===
+load: 10000 users (10000 active, with views), 2000 items, 64 workers
+load: done in 198ms: 10000 users, 2000 items, 124435 views written, 0 errors
+load: server object count of set "users" (10000 records written):
+  node 1/2: objects=10000 tombstones=0 data_used_bytes=16449648
+  node 2/2: objects=10000 tombstones=0 data_used_bytes=16449648
+  sum over nodes: 20000, matches the 10000 records written x replication factor 2 (the counter counts every stored copy)
+load: server object count of set "items" (2000 records written):
+  node 1/2: objects=2000 tombstones=0 data_used_bytes=352000
+  node 2/2: objects=2000 tombstones=0 data_used_bytes=352000
+  sum over nodes: 4000, matches the 2000 records written x replication factor 2 (the counter counts every stored copy)

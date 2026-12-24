@@ -232,3 +232,22 @@ Further observations (observed on cluster unless marked):
 - **Reads got slower after the first interval (observed, cause NOT determined):** with tags 24.3K ops/s in the first interval against 19.9K afterwards (-18%, p99 1.24 ms to 1.44 ms); without tags 82.5K, then 75.1K, then 72.8K (-12%); the write operations stayed flat. Candidates (none tested): client CPU throttling or a boost that ends, garbage collection, a server-side effect. A longer run, and the dashboards at the start and end timestamps of the result files, are the way to find out.
 - **Defect in my runner, found from this output and fixed:** the interval ticker started with the run, so the first interval labelled `measure` (5.0 s) also contained the 3 s warmup; the throughput difference above is therefore between "3 s warmup + 2 s measured" and clean 5 s intervals. The runner now closes the warmup interval exactly when the warmup ends and restarts the ticker, so no interval mixes the two phases (unit test added). The measured totals, percentiles and verdicts were NOT affected: the warmup was already dropped from them by the recorder reset. The four result files already written still carry the old labelling.
 - **Test flaw fixed:** the registry unit test left its probe operation registered, so it failed when run more than once per process (`-count=3`); it now cleans up.
+
+## Size calibration loads (observed on cluster, binary 2a1078a)
+
+Raw output: `docs/calibration-output.txt`. Two loads of 10,000 users / 2,000 items with `--active-fraction 0` and `1`; `data_used_bytes` per node divided by `objects` (both nodes report identical figures; tombstones were 0 in both).
+
+| Record | bytes per record (observed) | plan target | how |
+|---|---|---|---|
+| inactive user (prefs only) | **1,481.6** (14,815,808 / 10,000) | about 1.5 to 1.6 KB | slightly under |
+| active user, 12.44 views on average | **1,645.0** (16,449,648 / 10,000) | about 2 KB | 355 B under |
+| one view entry in the map | **13.1** ((16,449,648 - 14,815,808) / 124,435 views) | not in the plan | derived |
+| active user with the maximum 20 views | about **1,744** (1,481.6 + 20 x 13.1) | about 2 KB | derived, not measured |
+| catalog item (10 tags) | **176.0** (352,000 / 2,000) | not in the plan | observed |
+| tombstone | **48** (the earlier 28 items-set tombstones explain exactly 1,344 B of `data_used_bytes`) | | inferred from that arithmetic |
+
+- **The plan's two size targets are inconsistent with Model A (found from these numbers).** A view is an integer item ID mapped to an integer timestamp and costs about 13 bytes, so even 20 views add only about 260 bytes. The plan's targets (inactive 1.5 to 1.6 KB, active about 2 KB) imply about 450 bytes of views, about 36 bytes per view; the customer's 2.5 KB per user (views + preferences) implies much more per view still. No amount of retuning the PREFERENCES alone can meet both targets: with the prefs tuned to 1.55 KB an active user stays near 1.7 KB.
+- **This matters for what the benchmarks mean:** `read`, `add_view` and `set_pref` only touch active users, so the active-user size is the one that determines bytes per read and per write; the inactive size determines the total data volume at 10M users.
+- **Earlier datapoint explained:** the first 10,000-user load (1,000 active) gave 1,498 B per record on average; the same arithmetic predicts it to within 0.01%, so that figure was not contaminated by anything unexplained. `data_used_bytes` does include tombstones (48 B each).
+- **Bug found in the loader/bench result files:** the default result name has one-second resolution, so these two runs (started in the same second) wrote the same file name and the second run overwrote the first run's JSON. Fixed with `NextFreePath`: a default name that already exists gets `-2`, `-3` ... before `.json`; an explicit `--out` is still written as given. Unit-tested. The first calibration run's JSON is lost; its figures above come from the console output.
+- **Decision pending (the user's):** how to reconcile the two targets with the data model (retune the prefs only, enlarge all prefs, give active users richer prefs, or leave synth as is and record the gap). No synth change has been made.
