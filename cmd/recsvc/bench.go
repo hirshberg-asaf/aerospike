@@ -160,7 +160,7 @@ func runBench(args []string) error {
 
 	out := f.out
 	if out == "" {
-		out = bench.DefaultOutPath(f.op, start)
+		out = bench.NextFreePath(bench.DefaultOutPath(f.op, start))
 	}
 	if err := bench.WriteJSON(out, res); err != nil {
 		return fmt.Errorf("bench: writing %s: %w", out, err)

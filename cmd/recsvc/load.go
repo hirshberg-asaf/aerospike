@@ -179,7 +179,7 @@ func runLoad(args []string) error {
 
 	out := f.out
 	if out == "" {
-		out = bench.DefaultOutPath("load", start)
+		out = bench.NextFreePath(bench.DefaultOutPath("load", start))
 	}
 	file := loadResultFile{
 		Schema: 1, StartUTC: start.UTC().Format(time.RFC3339), EndUTC: end.UTC().Format(time.RFC3339),

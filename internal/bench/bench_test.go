@@ -363,3 +363,22 @@ func TestIntervalsNeverMixWarmupAndMeasuredTime(t *testing.T) {
 		t.Errorf("measure intervals hold %d calls but the measured window recorded %d", measuredCalls, got.Count)
 	}
 }
+
+func TestNextFreePathNeverOverwrites(t *testing.T) {
+	dir := t.TempDir()
+	p := dir + "/load-20261224T092143Z.json"
+	if got := NextFreePath(p); got != p {
+		t.Fatalf("free path changed: %s", got)
+	}
+	if err := WriteJSON(p, 1); err != nil {
+		t.Fatal(err)
+	}
+	second := NextFreePath(p)
+	if second != dir+"/load-20261224T092143Z-2.json" {
+		t.Fatalf("second = %s", second)
+	}
+	WriteJSON(second, 2)
+	if third := NextFreePath(p); third != dir+"/load-20261224T092143Z-3.json" {
+		t.Fatalf("third = %s", third)
+	}
+}

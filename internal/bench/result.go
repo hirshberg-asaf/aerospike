@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"time"
 
 	"github.com/hirshberg-asaf/aerospike/internal/metrics"
@@ -140,6 +141,24 @@ func BuildResult(op Op, m Meta, o *Outcome) *Result {
 // DefaultOutPath is results/<name>-<utc-timestamp>.json.
 func DefaultOutPath(name string, t time.Time) string {
 	return filepath.Join("results", fmt.Sprintf("%s-%s.json", name, t.UTC().Format("20060102T150405Z")))
+}
+
+// NextFreePath returns path if no file exists there, otherwise path with -2, -3,
+// ... inserted before the extension. The default result names have one-second
+// resolution, so two runs started within the same second must not overwrite each
+// other (an explicit --out is still written as given).
+func NextFreePath(path string) string {
+	if _, err := os.Stat(path); os.IsNotExist(err) {
+		return path
+	}
+	ext := filepath.Ext(path)
+	base := strings.TrimSuffix(path, ext)
+	for i := 2; ; i++ {
+		p := fmt.Sprintf("%s-%d%s", base, i, ext)
+		if _, err := os.Stat(p); os.IsNotExist(err) {
+			return p
+		}
+	}
 }
 
 // WriteJSON writes v as indented JSON, creating the directory if needed. It is
