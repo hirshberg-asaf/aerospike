@@ -281,3 +281,12 @@ Raw output: `docs/load-1m-output.txt`. 1,000,000 users (100,000 active) and 200,
 - **Active users are bigger here (derived):** the 900,000 inactive users are exactly 2,240 bytes each, so the 100,000 active users average (2,258,789,536 - 2,016,000,000) / 100,000 = **2,427.9 bytes**, against 2,408.3 with 2,000 items. That is 15.1 bytes per view against 13.1: item IDs from 65,536 up are 5 bytes instead of 3 in the integer encoding (the average item-ID width is 4.34 bytes with 200,000 items against 2.81 with 2,000, which explains about 1.5 of the 2 extra bytes; the rest is probably the 16-byte rounding; inference, not measured). This confirms the earlier prediction that a view would cost 1 to 2 bytes more.
 - **Consequence for the steady-state figure (derived, not measured):** a user with 20 views is about 2,240 + 20 x 15.1 = **2,541 bytes (about 2.54 KB)** with a 200,000-item catalog, against the 2,496 measured with 2,000 items; the customer's 2M-item catalog is also in the 5-byte range, so expect about the same, 2.53 to 2.55 KB.
 - **Not yet measured at this scale:** every benchmark (all earlier ones used 1,000 or 10,000 active users).
+
+## Final-code checks on the cluster (observed on cluster, commit e3776c6)
+
+Raw output: `docs/final-checks-output.txt`. The 11 integration tests and the 13-step demo pass with the new preferences shape (15 fields) and with 1,000,000 users loaded (they only touch reserved IDs).
+
+- **Delete race, second run (observed on cluster):** 20 rounds, every round had calls landing after the delete (175 to 473), 5,214 in total, of which **85 started before `DeleteUser` returned** (1 to 6 per round; the first run had 111), **0 resurrected records**. Same conclusion as before, same limits (one client, no partition, no node failure).
+- **Equal timestamps at the trim boundary, now observed twice (not asserted):** both runs kept items 105 to 124 and dropped 100 to 104, i.e. the 20 highest item IDs. Still two observations of one scenario on one record, not a rule, and no code relies on it.
+- **Demo on the new shape (observed on cluster):** the SetPreferences step now compares the whole brand list and the 15-field structure check; it passes. The latency table is again a functional run of 1 to 40 calls per operation, not a benchmark.
+- **What this does not prove:** test binaries do not print a version, so that the integration binary on the client is the one built at this commit rests on the copy step; `recsvc version` was checked for the main binary.

@@ -1,0 +1,56 @@
+Integration tests and demo on the client machine against the real cluster (server build 8.2.1.0, 2 nodes,
+AP, RF 2, namespace ecom03), code of commit e3776c6 (the new preferences shape, 1,000,000 users loaded at the
+time; the tests and the demo only use reserved IDs). Shell prompt lines removed; the 20 per-round lines of the
+race test are kept in full. No addresses.
+
+--- PASS: TestConnectAndDurableDelete (0.01s)
+--- PASS: TestAddViewKeepsNewestTwenty (0.02s)
+--- PASS: TestSameItemTwiceKeepsLatestTimestamp (0.01s)
+--- PASS: TestViewOlderThanSevenDaysIsNeverReturned (0.01s)
+--- PASS: TestAddViewForMissingUserCreatesNothing (0.01s)
+--- PASS: TestCreateUserTwiceReturnsErrUserExists (0.01s)
+--- PASS: TestAddViewAfterDeleteCreatesNothing (0.01s)
+    800 AddView + 200 SetPreferences on one record in 173ms
+--- PASS: TestConcurrentAddViewAndSetPreferences (0.18s)
+    round  0: 343 AddView calls returned ErrUserNotFound after the delete (5 of them started before DeleteUser returned)
+    round  1: 216 ... (2)
+    round  2: 224 ... (4)
+    round  3: 181 ... (5)
+    round  4: 243 ... (6)
+    round  5: 291 ... (3)
+    round  6: 199 ... (4)
+    round  7: 236 ... (5)
+    round  8: 198 ... (4)
+    round  9: 222 ... (5)
+    round 10: 387 ... (6)
+    round 11: 286 ... (1)
+    round 12: 182 ... (4)
+    round 13: 360 ... (5)
+    round 14: 189 ... (3)
+    round 15: 246 ... (6)
+    round 16: 381 ... (5)
+    round 17: 473 ... (4)
+    round 18: 182 ... (4)
+    round 19: 175 ... (4)
+    total: 20 rounds, 5214 calls landed after the delete (85 of them started before DeleteUser returned), 0 resurrected records
+--- PASS: TestAddViewRacingDeleteUser (0.29s)
+    25 items with one identical timestamp; the server kept 20 entries: [105 106 107 108 109 110 111 112 113 114 115 116 117 118 119 120 121 122 123 124]
+    GetUser returns (client tie-break by ascending item ID): [105 106 107 108 109 110 111 112 113 114 115 116 117 118 119 120 121 122 123 124]
+--- PASS: TestEqualTimestampsAtTrimBoundaryAreLogged (0.02s)
+--- PASS: TestGetTagsWithMissingItem (0.01s)
+PASS
+
+=== recsvc demo ===
+demo: pre-clean: 0 reserved records deleted
+(13 steps, all PASS, the same as in docs/race-and-demo-output.txt)
+operation         count      ok timeout not_found  other   p50(us)   p90(us)   p99(us) p99.9(us)   max(us)
+add_view             40      38       0         2      0       327       518       736       736       736
+create_user           7       6       0         0      1       418       448       545       545       545
+delete_user           2       2       0         0      0       146       350       350       350       350
+profile_total         4       3       0         1      0       193       479       479       479       479
+put_item_tags        30      30       0         0      0       381       628       797       797       797
+set_pref              1       1       0         0      0       652       652       652       652       652
+tags_batch            2       2       0         0      0       313       330       330       330       330
+user_get              9       8       0         1      0       152       427       491       491       491
+demo: 13 PASS, 0 FAIL
+demo: final clean: 35 reserved records deleted
