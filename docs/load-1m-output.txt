@@ -1,0 +1,40 @@
+The 1,000,000-user / 200,000-item load on the client machine against the real cluster (server build
+8.2.1.0, 2 nodes, AP, RF 2, namespace ecom03), binary recsvc e3776c6. Shell prompt lines removed. No addresses.
+
+=== recsvc load --users 1000000 --items 200000 --truncate --yes ===
+load: --truncate will EMPTY namespace "ecom03": sets "users" and "items" (every record in them is deleted)
+load: config: seeds=2-hosts-configured namespace=ecom03 users_set=users items_set=items auth=false durable_delete=true read_timeout_ms=100 write_timeout_ms=200 conn_queue=256 min_conns=64 commit_level=all
+load: truncate requested for both sets
+load: 1000000 users (100000 active, with views), 200000 items, 64 workers
+load:     5s items 200000/200000 users 342858/1000000 (108569 writes/s) errors 0
+load:    10s items 200000/200000 users 760016/1000000 (96000 writes/s) errors 0
+load: done in 12.896s: 1000000 users, 200000 items, 1247479 views written, 0 errors
+load: 77545 users/s, 15509 items/s, 93053 writes/s
+operation         count      ok timeout not_found  other   p50(us)   p90(us)   p99(us) p99.9(us)   max(us)
+load_item        200000  200000       0         0      0       441       626      1453      4123      6427
+load_user       1000000 1000000       0         0      0       601      1178      2273      3613      6843
+load: server object count of set "users" (1000000 records written):
+  node 1/2: objects=1000000 tombstones=0 data_used_bytes=2258789536 bytes/record=2258.8
+  node 2/2: objects=1000000 tombstones=0 data_used_bytes=2258789536 bytes/record=2258.8
+  sum over nodes: 2000000, matches the 1000000 records written x replication factor 2 (the counter counts every stored copy)
+load: server object count of set "items" (200000 records written):
+  node 1/2: objects=200000 tombstones=0 data_used_bytes=35200000 bytes/record=176.0
+  node 2/2: objects=200000 tombstones=0 data_used_bytes=35200000 bytes/record=176.0
+  sum over nodes: 400000, matches the 200000 records written x replication factor 2 (the counter counts every stored copy)
+load: result written to results/load-20261224T094337Z.json
+
+=== recsvc verify --users 1000000 --sample 2000 ===
+verify: checking 2000 of 1000000 users (seed 1, 8 readers)
+verify: checked 2000 users in 92ms
+  records missing:              0
+  users with a violation:       0
+INFO  users holding stored views older than 7 days (...): 0, oldest 0s
+PASS  all invariants hold on the sample
+
+=== recsvc stats ===
+stats: set "users" (namespace "ecom03"):
+  node 1/2: objects=1000000 tombstones=0 data_used_bytes=2258789536 bytes/record=2258.8
+  node 2/2: objects=1000000 tombstones=0 data_used_bytes=2258789536 bytes/record=2258.8
+stats: set "items" (namespace "ecom03"):
+  node 1/2: objects=200000 tombstones=0 data_used_bytes=35200000 bytes/record=176.0
+  node 2/2: objects=200000 tombstones=0 data_used_bytes=35200000 bytes/record=176.0

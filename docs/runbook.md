@@ -53,9 +53,26 @@ The preferences shape changed in the commit that introduced `recsvc stats`: reco
 `bytes/record` is `data_used_bytes / objects` per node. Two loads in the same second now get different result
 file names (`-2`, `-3`).
 
-## 4. Only after all of the above pass: the 1,000,000-user load
+## 4. The 1,000,000-user load (done once: docs/load-1m-output.txt)
 
     ./recsvc-linux-amd64 load --users 1000000 --items 200000 --truncate --yes
     ./recsvc-linux-amd64 verify --users 1000000 --sample 2000
+    ./recsvc-linux-amd64 stats
 
-Run long jobs inside `screen`. Copy `results/*.json` back with `scp -J` and commit them from the Mac.
+It takes about 13 s and about 2.3 GB per node.
+
+## 5. Benchmarks at the 1,000,000-user scale (concurrency 16, 30 s measured)
+
+Read runs first (on the freshly loaded data), then the write runs, then the checks.
+
+    COMMON="--users 1000000 --active-users 100000 --items 200000 --concurrency 16 --duration 30s --warmup 5s"
+    ./recsvc-linux-amd64 bench --op read $COMMON
+    ./recsvc-linux-amd64 bench --op read --tags=false $COMMON
+    ./recsvc-linux-amd64 stats
+    ./recsvc-linux-amd64 bench --op add_view $COMMON
+    ./recsvc-linux-amd64 bench --op set_pref $COMMON
+    ./recsvc-linux-amd64 stats
+    ./recsvc-linux-amd64 verify --users 1000000 --sample 5000
+
+Optional second pass at a higher concurrency (the connection queue allows up to 256): repeat with
+`--concurrency 64`. Run long jobs inside `screen`. Copy `results/*.json` back with `scp -J`.

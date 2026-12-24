@@ -97,6 +97,12 @@ measurements; only v = 13.1 was measured.
   item catalog of the large load a view costs about 1 to 2 bytes more than the 13.1 measured with 2,000 items
   (inferred from the encoding, not measured).
 
+### Measured at 1,000,000 users and 200,000 items (observed on the cluster)
+`docs/load-1m-output.txt`: users average **2,258.8 bytes**, items **176.0**, **2.294 GB per node** in total, 0 errors.
+The 900,000 inactive users are exactly 2,240 bytes, so the 100,000 active users average **2,427.9 bytes** (12.47
+views each): a view costs 15.1 bytes with 200,000 items against 13.1 with 2,000, because item IDs from 65,536 up
+take 5 bytes instead of 3. A user with 20 views is therefore about **2.54 KB** at this catalog size (derived).
+
 ### Data volume (arithmetic from the measured sizes)
 With RF 2 on 2 nodes each node holds a copy of everything. The 1,000,000-user load: 900,000 inactive x 2,240 +
 100,000 active x 2,408 + 200,000 items x 176 = about **2.29 GB per node**. The full 10M-user data set (9M

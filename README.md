@@ -9,8 +9,9 @@ wrong or different is in `docs/ai-use-log.md`.
 Status: steps 1 to 7 and 9, and `recsvc demo`, are done and verified on the cluster (store,
 service, synthetic data, tests, `recsvc check`, metrics, the 13-step demo). `load`, `bench`,
 `verify`, `inspect` and `stats` have been run on the cluster with 10,000-user / 2,000-item data sets
-(`docs/load-and-bench-output.txt`, `docs/size-calibration-output.txt`); the 1,000,000-user load has not been
-run yet. Record sizes are calibrated: about 2.24 KB per inactive user and about 2.5 KB at 20 views.
+(`docs/load-and-bench-output.txt`, `docs/size-calibration-output.txt`); the 1,000,000-user / 200,000-item load has been run and
+verified (`docs/load-1m-output.txt`); the benchmarks at that scale have not. Record sizes are calibrated: about
+2.24 KB per inactive user and about 2.5 KB at 20 views.
 `docs/runbook.md` has the run order.
 
 ## Layout
