@@ -1,0 +1,158 @@
+{
+  "schema": 1,
+  "run": {
+    "op": "read",
+    "read_with_tags": false,
+    "concurrency": 16,
+    "duration_sec": 30,
+    "warmup_sec": 5,
+    "measured_sec": 29.999810942,
+    "start_utc": "2026-12-24T09:57:55Z",
+    "end_utc": "2026-12-24T09:58:30Z",
+    "seed": 1,
+    "git_commit": "e3776c6",
+    "go_version": "go1.26.0",
+    "gomaxprocs": 8,
+    "num_cpu": 8
+  },
+  "dataset": {
+    "users": 1000000,
+    "active_users": 100000,
+    "items": 200000
+  },
+  "effective_client_policies": {
+    "batch_total_timeout_ms": 100,
+    "commit_level": "0",
+    "conn_queue_size": 256,
+    "durable_delete": true,
+    "limit_conns_to_queue": true,
+    "max_retries_read": 2,
+    "max_retries_write": 0,
+    "min_conns_per_node": 64,
+    "read_mode_ap": "ONE",
+    "read_replica": "SEQUENCE",
+    "read_total_timeout_ms": 100,
+    "record_ttl": "never_expire",
+    "write_total_timeout_ms": 200
+  },
+  "config_redacted": "seeds=2-hosts-configured namespace=ecom03 users_set=users items_set=items auth=false durable_delete=true read_timeout_ms=100 write_timeout_ms=200 conn_queue=256 min_conns=64 commit_level=all",
+  "throughput": {
+    "primary_metric": "profile_total",
+    "calls": 1880937,
+    "ok": 1880936,
+    "timeout": 0,
+    "not_found": 0,
+    "other": 0,
+    "ok_ops_per_sec": 62698.26178693256,
+    "calls_per_sec": 62698.29512047597
+  },
+  "latency_us": [
+    {
+      "name": "profile_total",
+      "count": 1880937,
+      "ok": 1880936,
+      "timeout": 0,
+      "not_found": 0,
+      "other": 0,
+      "p50_us": 229,
+      "p90_us": 412,
+      "p99_us": 580,
+      "p99_9_us": 806,
+      "max_us": 6147
+    },
+    {
+      "name": "user_get",
+      "count": 1880933,
+      "ok": 1880933,
+      "timeout": 0,
+      "not_found": 0,
+      "other": 0,
+      "p50_us": 228,
+      "p90_us": 410,
+      "p99_us": 578,
+      "p99_9_us": 804,
+      "max_us": 6147
+    }
+  ],
+  "client_saturation": {
+    "process_cpu_seconds": 134.205298,
+    "cpu_utilization": 0.5591922656590453,
+    "cores": 8
+  },
+  "intervals": [
+    {
+      "at_sec": 5.000366309,
+      "length_sec": 5.000243929,
+      "phase": "warmup",
+      "calls": 364361,
+      "ops_per_sec": 72868.64504485657,
+      "p99_us": 500,
+      "errors": 0
+    },
+    {
+      "at_sec": 10.000892498,
+      "length_sec": 5.000059818,
+      "phase": "measure",
+      "calls": 327699,
+      "ops_per_sec": 65539.01591742916,
+      "p99_us": 562,
+      "errors": 0
+    },
+    {
+      "at_sec": 15.000509688,
+      "length_sec": 4.999535671,
+      "phase": "measure",
+      "calls": 317025,
+      "ops_per_sec": 63410.8887029081,
+      "p99_us": 570,
+      "errors": 0
+    },
+    {
+      "at_sec": 20.000551543,
+      "length_sec": 4.999967873,
+      "phase": "measure",
+      "calls": 311777,
+      "ops_per_sec": 62355.80066096156,
+      "p99_us": 581,
+      "errors": 0
+    },
+    {
+      "at_sec": 25.000542547,
+      "length_sec": 4.999931303,
+      "phase": "measure",
+      "calls": 309926,
+      "ops_per_sec": 61986.05165115805,
+      "p99_us": 586,
+      "errors": 0
+    },
+    {
+      "at_sec": 30.000469036,
+      "length_sec": 4.999891211,
+      "phase": "measure",
+      "calls": 307442,
+      "ops_per_sec": 61489.737881418885,
+      "p99_us": 593,
+      "errors": 0
+    },
+    {
+      "at_sec": 35.000461362,
+      "length_sec": 4.999939751,
+      "phase": "measure",
+      "calls": 307055,
+      "ops_per_sec": 61411.73999918464,
+      "p99_us": 590,
+      "errors": 0
+    }
+  ],
+  "verdict": {
+    "error_rate": 0,
+    "error_rate_threshold": 0.01,
+    "error_rate_exceeded": false,
+    "passed": true,
+    "reason": "0 of 1880937 calls failed (0.00%), within the 1% allowed"
+  },
+  "notes": [
+    "closed loop: one outstanding call per worker; under overload it under-reports latency (coordinated omission); an open-loop fixed-rate mode is a later-phase item",
+    "the latency of every call is recorded, including failed ones (timeouts appear in the tail)"
+  ]
+}

@@ -1,0 +1,144 @@
+{
+  "schema": 1,
+  "run": {
+    "op": "set_pref",
+    "concurrency": 16,
+    "duration_sec": 30,
+    "warmup_sec": 5,
+    "measured_sec": 29.999760194,
+    "start_utc": "2026-12-24T09:59:06Z",
+    "end_utc": "2026-12-24T09:59:41Z",
+    "seed": 1,
+    "git_commit": "e3776c6",
+    "go_version": "go1.26.0",
+    "gomaxprocs": 8,
+    "num_cpu": 8
+  },
+  "dataset": {
+    "users": 1000000,
+    "active_users": 100000,
+    "items": 200000
+  },
+  "effective_client_policies": {
+    "batch_total_timeout_ms": 100,
+    "commit_level": "0",
+    "conn_queue_size": 256,
+    "durable_delete": true,
+    "limit_conns_to_queue": true,
+    "max_retries_read": 2,
+    "max_retries_write": 0,
+    "min_conns_per_node": 64,
+    "read_mode_ap": "ONE",
+    "read_replica": "SEQUENCE",
+    "read_total_timeout_ms": 100,
+    "record_ttl": "never_expire",
+    "write_total_timeout_ms": 200
+  },
+  "config_redacted": "seeds=2-hosts-configured namespace=ecom03 users_set=users items_set=items auth=false durable_delete=true read_timeout_ms=100 write_timeout_ms=200 conn_queue=256 min_conns=64 commit_level=all",
+  "throughput": {
+    "primary_metric": "set_pref",
+    "calls": 1149541,
+    "ok": 1149541,
+    "timeout": 0,
+    "not_found": 0,
+    "other": 0,
+    "ok_ops_per_sec": 38318.33963225846,
+    "calls_per_sec": 38318.33963225846
+  },
+  "latency_us": [
+    {
+      "name": "set_pref",
+      "count": 1149541,
+      "ok": 1149541,
+      "timeout": 0,
+      "not_found": 0,
+      "other": 0,
+      "p50_us": 391,
+      "p90_us": 583,
+      "p99_us": 812,
+      "p99_9_us": 1021,
+      "max_us": 2527
+    }
+  ],
+  "client_saturation": {
+    "process_cpu_seconds": 41.187813,
+    "cpu_utilization": 0.171617259328283,
+    "cores": 8
+  },
+  "intervals": [
+    {
+      "at_sec": 5.000342543,
+      "length_sec": 5.000240671,
+      "phase": "warmup",
+      "calls": 189181,
+      "ops_per_sec": 37834.37887244047,
+      "p99_us": 831,
+      "errors": 0
+    },
+    {
+      "at_sec": 10.00042404,
+      "length_sec": 5.000048603,
+      "phase": "measure",
+      "calls": 189512,
+      "ops_per_sec": 37902.03156951193,
+      "p99_us": 831,
+      "errors": 0
+    },
+    {
+      "at_sec": 15.000434361,
+      "length_sec": 4.999983612,
+      "phase": "measure",
+      "calls": 191903,
+      "ops_per_sec": 38380.72579666687,
+      "p99_us": 808,
+      "errors": 0
+    },
+    {
+      "at_sec": 20.00045758,
+      "length_sec": 4.999984456,
+      "phase": "measure",
+      "calls": 190757,
+      "ops_per_sec": 38151.518605441044,
+      "p99_us": 817,
+      "errors": 0
+    },
+    {
+      "at_sec": 25.000491538,
+      "length_sec": 4.999968737,
+      "phase": "measure",
+      "calls": 191596,
+      "ops_per_sec": 38319.439596128024,
+      "p99_us": 815,
+      "errors": 0
+    },
+    {
+      "at_sec": 30.00048318,
+      "length_sec": 4.999942216,
+      "phase": "measure",
+      "calls": 193713,
+      "ops_per_sec": 38743.047745654185,
+      "p99_us": 797,
+      "errors": 0
+    },
+    {
+      "at_sec": 35.000290298,
+      "length_sec": 4.999777095,
+      "phase": "measure",
+      "calls": 192049,
+      "ops_per_sec": 38411.51242363536,
+      "p99_us": 808,
+      "errors": 0
+    }
+  ],
+  "verdict": {
+    "error_rate": 0,
+    "error_rate_threshold": 0.01,
+    "error_rate_exceeded": false,
+    "passed": true,
+    "reason": "0 of 1149541 calls failed (0.00%), within the 1% allowed"
+  },
+  "notes": [
+    "closed loop: one outstanding call per worker; under overload it under-reports latency (coordinated omission); an open-loop fixed-rate mode is a later-phase item",
+    "the latency of every call is recorded, including failed ones (timeouts appear in the tail)"
+  ]
+}

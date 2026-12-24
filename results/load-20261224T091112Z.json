@@ -1,0 +1,101 @@
+{
+  "schema": 1,
+  "start_utc": "2026-12-24T09:11:12Z",
+  "end_utc": "2026-12-24T09:11:13Z",
+  "git_commit": "96cf752",
+  "go_version": "go1.26.0",
+  "flags": {
+    "active_fraction": 0.1,
+    "items": 2000,
+    "truncate": true,
+    "users": 10000,
+    "workers": 64
+  },
+  "counts": {
+    "active_users": 1000,
+    "items_ok": 2000,
+    "users_ok": 10000,
+    "views_written": 12363
+  },
+  "duration_sec": 0.146008276,
+  "rates_per_sec": {
+    "items": 13697.853675088938,
+    "users": 68489.26837544469,
+    "writes": 82187.12205053364
+  },
+  "errors_by_class": {},
+  "latency_us": [
+    {
+      "name": "load_item",
+      "count": 2000,
+      "ok": 2000,
+      "timeout": 0,
+      "not_found": 0,
+      "other": 0,
+      "p50_us": 448,
+      "p90_us": 1257,
+      "p99_us": 4595,
+      "p99_9_us": 5463,
+      "max_us": 7231
+    },
+    {
+      "name": "load_user",
+      "count": 10000,
+      "ok": 10000,
+      "timeout": 0,
+      "not_found": 0,
+      "other": 0,
+      "p50_us": 552,
+      "p90_us": 1384,
+      "p99_us": 4047,
+      "p99_9_us": 8123,
+      "max_us": 10575
+    }
+  ],
+  "server_set_statistics": {
+    "items": [
+      {
+        "data_used_bytes": "353344",
+        "objects": "2000",
+        "tombstones": "28"
+      },
+      {
+        "data_used_bytes": "353344",
+        "objects": "2000",
+        "tombstones": "28"
+      }
+    ],
+    "users": [
+      {
+        "data_used_bytes": "14980032",
+        "objects": "10000",
+        "tombstones": "42"
+      },
+      {
+        "data_used_bytes": "14979888",
+        "objects": "10000",
+        "tombstones": "39"
+      }
+    ]
+  },
+  "server_count_check": {
+    "items": "sum over nodes 4000: matches the 2000 records written x replication factor 2 (the counter counts every stored copy)",
+    "users": "sum over nodes 20000: matches the 10000 records written x replication factor 2 (the counter counts every stored copy)"
+  },
+  "effective_client_policies": {
+    "batch_total_timeout_ms": 100,
+    "commit_level": "0",
+    "conn_queue_size": 256,
+    "durable_delete": true,
+    "limit_conns_to_queue": true,
+    "max_retries_read": 2,
+    "max_retries_write": 0,
+    "min_conns_per_node": 64,
+    "read_mode_ap": "ONE",
+    "read_replica": "SEQUENCE",
+    "read_total_timeout_ms": 100,
+    "record_ttl": "never_expire",
+    "write_total_timeout_ms": 200
+  },
+  "config_redacted": "seeds=2-hosts-configured namespace=ecom03 users_set=users items_set=items auth=false durable_delete=true read_timeout_ms=100 write_timeout_ms=200 conn_queue=256 min_conns=64 commit_level=all"
+}
