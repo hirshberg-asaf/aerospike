@@ -1,0 +1,82 @@
+Benchmarks at the 1,000,000-user / 200,000-item scale on the client machine against the real cluster (server
+build 8.2.1.0, 2 nodes, AP, RF 2, namespace ecom03), binary recsvc e3776c6, 100,000 active users, concurrency 16,
+5 s warmup + 30 s measured. Shell prompt lines and the repeated config lines removed. No addresses.
+
+=== bench --op read (tags=true) ===
+[warmup     5.0s] ops/s=17473 p99=1462us errors=0
+[measure   10.0s] ops/s=15811 p99=1616us errors=0
+[measure   15.0s] ops/s=15772 p99=1615us errors=0
+[measure   20.0s] ops/s=15912 p99=1599us errors=0
+[measure   25.0s] ops/s=15840 p99=1614us errors=0
+[measure   30.0s] ops/s=15903 p99=1598us errors=0
+[measure   35.0s] ops/s=15737 p99=1617us errors=0
+operation         count      ok timeout not_found  other   p50(us)   p90(us)   p99(us) p99.9(us)   max(us)
+profile_total    474884  474884       0         0      0       982      1303      1610      1887      4895
+tags_batch       474884  474884       0         0      0       716       990      1272      1527      4663
+user_get         474872  474872       0         0      0       239       410       604       825      4095
+bench: 474884 calls in 30.0s: 15830 ok/s; timeout=0 not_found=0 other=0
+bench: client CPU 106.7s, utilization 44% of 8 cores
+bench: PASS: 0 of 474884 calls failed (0.00%), within the 1% allowed
+
+=== bench --op read --tags=false ===
+[warmup     5.0s] ops/s=72869 p99=500us errors=0
+[measure   10.0s] ops/s=65539 p99=562us errors=0
+[measure   15.0s] ops/s=63411 p99=570us errors=0
+[measure   20.0s] ops/s=62356 p99=581us errors=0
+[measure   25.0s] ops/s=61986 p99=586us errors=0
+[measure   30.0s] ops/s=61490 p99=593us errors=0
+[measure   35.0s] ops/s=61412 p99=590us errors=0
+profile_total   1880937 1880936       0         0      0       229       412       580       806      6147
+user_get        1880933 1880933       0         0      0       228       410       578       804      6147
+bench: 1880937 calls in 30.0s: 62698 ok/s; timeout=0 not_found=0 other=0
+bench: client CPU 134.2s, utilization 56% of 8 cores
+bench: PASS: 0 of 1880937 calls failed (0.00%), within the 1% allowed
+
+=== stats (after the reads) ===
+stats: set "users" (namespace "ecom03"):
+  node 1/2: objects=1000000 tombstones=34 data_used_bytes=2258791168 bytes/record=2258.8
+  node 2/2: objects=1000000 tombstones=34 data_used_bytes=2258791168 bytes/record=2258.8
+stats: set "items" (namespace "ecom03"):
+  node 1/2: objects=200000 tombstones=32 data_used_bytes=35201536 bytes/record=176.0
+  node 2/2: objects=200000 tombstones=32 data_used_bytes=35201536 bytes/record=176.0
+
+=== bench --op add_view ===
+[warmup     5.0s] ops/s=38390 p99=823us errors=0
+[measure   10.0s] ops/s=42227 p99=760us errors=0
+[measure   15.0s] ops/s=42278 p99=760us errors=0
+[measure   20.0s] ops/s=42145 p99=757us errors=0
+[measure   25.0s] ops/s=41580 p99=763us errors=0
+[measure   30.0s] ops/s=41883 p99=754us errors=0
+[measure   35.0s] ops/s=42023 p99=759us errors=0
+add_view        1260691 1260691       0         0      0       355       533       758       971      8839
+bench: 1260691 calls in 30.0s: 42023 ok/s; timeout=0 not_found=0 other=0
+bench: client CPU 37.3s, utilization 16% of 8 cores
+bench: PASS: 0 of 1260691 calls failed (0.00%), within the 1% allowed
+
+=== bench --op set_pref ===
+[warmup     5.0s] ops/s=37834 p99=831us errors=0
+[measure   10.0s] ops/s=37902 p99=831us errors=0
+[measure   15.0s] ops/s=38381 p99=808us errors=0
+[measure   20.0s] ops/s=38152 p99=817us errors=0
+[measure   25.0s] ops/s=38319 p99=815us errors=0
+[measure   30.0s] ops/s=38743 p99=797us errors=0
+[measure   35.0s] ops/s=38412 p99=808us errors=0
+set_pref        1149541 1149541       0         0      0       391       583       812      1021      2527
+bench: 1149541 calls in 30.0s: 38318 ok/s; timeout=0 not_found=0 other=0
+bench: client CPU 41.2s, utilization 17% of 8 cores
+bench: PASS: 0 of 1149541 calls failed (0.00%), within the 1% allowed
+
+=== stats (after add_view and set_pref) ===
+stats: set "users" (namespace "ecom03"):
+  node 1/2: objects=1000000 tombstones=34 data_used_bytes=2268473616 bytes/record=2268.5
+  node 2/2: objects=1000000 tombstones=34 data_used_bytes=2268473616 bytes/record=2268.5
+stats: set "items" (namespace "ecom03"):
+  node 1/2: objects=200000 tombstones=32 data_used_bytes=35201536 bytes/record=176.0
+  node 2/2: objects=200000 tombstones=32 data_used_bytes=35201536 bytes/record=176.0
+
+=== verify --users 1000000 --sample 5000 ===
+verify: checked 5000 users in 338ms
+  records missing:              0
+  users with a violation:       0
+INFO  users holding stored views older than 7 days (...): 0, oldest 0s
+PASS  all invariants hold on the sample
