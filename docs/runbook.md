@@ -165,4 +165,4 @@ go). Run it inside `screen`; the whole session takes roughly half an hour, the l
 
 Leave `--create-rate 50 --delete-rate 50` out of `$MIXED` to run the three-stream mix of the earlier 1M runs A and C. A run in
 which slots were dropped prints a `WARNING: SATURATED` line and has `saturated: true` in `open_loop`; it still passes or fails
-by the rate and error rules. Copy only the JSON files back: `scp -J ... 'ubuntu@<client>:~/aerospike/results/*.json' results/`.
+by the rate and error rules. Copy only the JSON files back: `scp -J ... '<user>@<client>:~/aerospike/results/*.json' results/`.
