@@ -1,0 +1,103 @@
+create_user and delete_user (closed loop), then the mixed runs with create and delete streams, on the client machine
+against the real cluster (server build 8.2.1.0, 2 nodes, AP, RF 2, namespace ecom03), binary recsvc d1a7d77 (checked by
+`recsvc version` and sha256). 1,000,000 users, 100,000 active users, 200,000 items. Shell prompt lines, the repeated
+config lines and the repeated interval lines of the mixed runs removed (the first and last interval lines are kept);
+the result JSON files in results/ have all intervals. No addresses.
+
+############ bench --op create_user --concurrency 8 --duration 10s --warmup 2s --pool-users 300000 ############
+[warmup     2.0s] ops/s=17622 p99=872us errors=0
+[measure    7.0s] ops/s=18259 p99=849us errors=0
+[measure   12.0s] ops/s=17837 p99=864us errors=0
+cleanup: create_user: 215736 users were created (at most 300000 allowed) with preferences of the standard size and no views, and deleted again afterwards (215736 deletes)
+create_user      180488  180488       0         0      0       395       604       828      1004      1312
+bench: 180488 calls in 10.0s: 18049 ok/s; timeout=0 not_found=0 other=0
+bench: client CPU 11.3s, utilization 14% of 8 cores
+bench: machine: nproc=8 GOMAXPROCS=8 | CPU during the window: user 10.8% system 2.8% idle 85.5% iowait 0.0% steal 0.0% irq+softirq 0.9% | ctx switches 62287/s
+bench: result written to results/create_user-20261224T112800Z.json
+bench: PASS: 0 of 180488 calls failed (0.00%), within the 1% allowed
+
+############ bench --op delete_user ... --pool-users 400000 ############
+setup: creating 400000 users for delete_user (outside the measured window) ...
+setup: 400000 users created in 3.677s
+[warmup     2.0s] ops/s=20233 p99=814us errors=0
+[measure    7.0s] ops/s=19779 p99=823us errors=0
+[measure   12.0s] ops/s=18666 p99=863us errors=0
+cleanup: delete_user: 400000 users were created beforehand (setup, outside the measured window, preferences of the standard size, no views); the run took 232710 of them and deleted them with the configured delete (durable_delete=true); the other 167290 were deleted afterwards
+delete_user      192242  192242       0         0      0       389       621       843      1028      3631
+bench: 192242 calls in 10.0s: 19224 ok/s; timeout=0 not_found=0 other=0
+bench: client CPU 5.4s, utilization 7% of 8 cores
+bench: machine: nproc=8 GOMAXPROCS=8 | CPU during the window: user 3.2% system 2.7% idle 93.2% iowait 0.0% steal 0.0% irq+softirq 0.9% | ctx switches 66339/s
+bench: result written to results/delete_user-20261224T112814Z.json
+bench: PASS: 0 of 192242 calls failed (0.00%), within the 1% allowed
+
+############ stats after the two closed-loop runs ############
+stats: set "users" (namespace "ecom03"):
+  node 1/2: objects=1000000 tombstones=615770 data_used_bytes=2298445360 bytes/record=2298.4
+  node 2/2: objects=1000000 tombstones=615770 data_used_bytes=2298445360 bytes/record=2298.4
+stats: set "items" (namespace "ecom03"):
+  node 1/2: objects=200000 tombstones=32 data_used_bytes=35201536 bytes/record=176.0
+  node 2/2: objects=200000 tombstones=32 data_used_bytes=35201536 bytes/record=176.0
+
+############ MIXED, 1 x: bench --op mixed ... --duration 60s --warmup 10s --create-rate 50 --delete-rate 50 ############
+setup: creating 5375 users for delete_user (outside the measured window) ...
+setup: 5375 users created in 50ms
+[warmup     5.0s] read=9998/s p99=1684us add_view=14999/s p99=827us set_pref=1000/s p99=848us create_user=50/s p99=936us delete_user=50/s p99=925us errors=0 dropped=0 late=0 inflight=31
+[measure   15.0s] read=10000/s p99=1788us add_view=14999/s p99=880us set_pref=1000/s p99=897us create_user=50/s p99=961us delete_user=50/s p99=996us errors=0 dropped=0 late=0 inflight=17
+   ... (the intervals between: read p99 1,717 to 1,788 us in every interval) ...
+[measure   70.0s] read=10000/s p99=1798us add_view=15000/s p99=874us set_pref=1000/s p99=878us create_user=50/s p99=1030us delete_user=50/s p99=939us errors=0 dropped=0 late=0 inflight=8
+cleanup: create_user: 3500 users were created (at most 5375 allowed) ... deleted again afterwards (3500 deletes)
+cleanup: delete_user: 5375 users were created beforehand ...; the run took 3500 of them ...; the other 1875 were deleted afterwards
+add_view         900002  900002       0         0      0       408       587       807      1044      2871
+create_user        3000    3000       0         0      0       434       594       809       940      1534
+delete_user        3000    3000       0         0      0       393       570       778       967      1076
+profile_total    600010  600010       0         0      0      1004      1309      1693      2161      3931
+set_pref          60000   60000       0         0      0       430       603       802      1014      1766
+tags_batch       600010  600010       0         0      0       768      1030      1376      1815      3615
+user_get         599998  599998       0         0      0       214       357       552       782      1753
+stream     target/s  achieved/s %target    issued  dropped    late | p50(us) p99(us) p99.9(us)   max(us) |   svc p99 delay p99 | errors
+read          10000     10000.0  100.0%    600000        0       0 |    1033    1757     2223      3983 |      1707       153 |      0
+add_view      15000     15000.0  100.0%    900000        0       0 |     437     868     1165      2937 |       821       150 |      0
+set_pref       1000      1000.0  100.0%     60000        0       0 |     469     883     1151      2022 |       829       175 |      0
+create_user        50        50.0  100.0%      3000        0       0 |     511    1005     1302      1653 |       922       198 |      0
+delete_user        50        50.0  100.0%      3000        0       0 |     439     911     1229      1489 |       830       190 |      0
+bench: 1566000 calls in 60.0s: 26100 ok/s; timeout=0 not_found=0 other=0
+bench: client CPU 146.0s, utilization 30% of 8 cores
+bench: machine: nproc=8 GOMAXPROCS=8 | CPU during the window: user 21.5% system 5.7% idle 69.2% iowait 0.0% steal 0.0% irq+softirq 3.6% | ctx switches 154610/s
+bench: result written to results/mixed-20261224T112915Z.json
+bench: PASS: every stream reached at least 95% of its target and 0 of 1566000 calls failed (0.00%)
+
+############ MIXED, 1.5 x: the same with --scale 1.5 (read 15000, add_view 22500, set_pref 1500, create 75, delete 75 per second) ############
+setup: creating 7563 users for delete_user (outside the measured window) ...
+[warmup     5.0s] read=14996/s p99=3555us ... errors=0 dropped=0 late=0 inflight=38
+[warmup    10.0s] read=15000/s p99=3731us ... errors=0 dropped=0 late=0 inflight=32
+[measure   15.0s] read=15000/s p99=3787us add_view p99=1208us set_pref p99=1103us create_user p99=1238us delete_user p99=1115us late=0
+[measure   20.0s] read p99=3333us late=0
+[measure   25.0s] read p99=5191us late=4
+[measure   30.0s] read p99=3369us   [measure 35.0s] 3331   [measure 40.0s] 3441 (late=11)   [measure 45.0s] 3077
+[measure   50.0s] read p99=3451us   [measure 55.0s] 3235   [measure 60.0s] 3307   [measure 65.0s] 3237
+[measure   70.0s] read p99=3607us ... late=12 inflight=28
+cleanup: create_user: 5250 users were created (at most 7563 allowed) ... deleted again afterwards (5250 deletes)
+cleanup: delete_user: 7563 users were created beforehand ...; the run took 5250 of them ...; the other 2313 were deleted afterwards
+add_view        1350002 1350002       0         0      0       471       664      1036      1702      4339
+create_user        4500    4500       0         0      0       504       673       957      1265      2941
+delete_user        4500    4500       0         0      0       459       638       915      1887      2851
+profile_total    900013  900013       0         0      0      1332      1915      3433      5691     12575
+set_pref          89999   89999       0         0      0       501       684       954      1641      3347
+tags_batch       900013  900013       0         0      0      1038      1567      3109      5223     11519
+user_get         899998  899998       0         0      0       270       421       752      1169      4033
+stream     target/s  achieved/s %target    issued  dropped    late | p50(us) p99(us) p99.9(us)   max(us) |   svc p99 delay p99 | errors
+read          15000     15000.0  100.0%    900000        0       4 |    1360    3475     5731     12607 |      3447       194 |      0
+add_view      22500     22500.0  100.0%   1350000        0       8 |     497    1200     1798      4359 |      1106       193 |      0
+set_pref       1500      1500.0  100.0%     90000        0       0 |     535    1083     1711      3371 |      1005       211 |      0
+create_user        75        75.0  100.0%      4500        0       0 |     581    1166     1554      2991 |      1066       235 |      0
+delete_user        75        75.0  100.0%      4500        0       0 |     501    1062     1951      2857 |       984       229 |      0
+bench: 2349000 calls in 60.0s: 39150 ok/s; timeout=0 not_found=0 other=0
+bench: client CPU 219.7s, utilization 46% of 8 cores
+bench: machine: nproc=8 GOMAXPROCS=8 | CPU during the window: user 36.4% system 8.5% idle 49.9% iowait 0.0% steal 0.0% irq+softirq 5.1% | ctx switches 187323/s
+bench: result written to results/mixed-20261224T113428Z.json
+bench: PASS: every stream reached at least 95% of its target and 0 of 2349000 calls failed (0.00%)
+
+############ verify and stats after everything ############
+verify: checked 5000 users in 319ms: records missing 0, users with a violation 0 -> PASS all invariants hold on the sample
+stats: set "users": node 1/2 and 2/2: objects=1000000 tombstones=637458 data_used_bytes=2299485680 bytes/record=2299.5
+stats: set "items": node 1/2 and 2/2: objects=200000 tombstones=32 data_used_bytes=35201536 bytes/record=176.0
