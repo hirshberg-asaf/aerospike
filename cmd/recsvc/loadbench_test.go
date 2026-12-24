@@ -291,3 +291,149 @@ func TestSortedKeys(t *testing.T) {
 		t.Fatal(got)
 	}
 }
+
+func TestParseCreateAndDeleteFlags(t *testing.T) {
+	// off by default: the mixed run is exactly what it was
+	f, err := parseBenchFlags([]string{"--op", "mixed", "--users", "1000"})
+	if err != nil || len(f.rates) != 3 || f.rates["create_user"] != 0 || f.rates["delete_user"] != 0 {
+		t.Fatalf("defaults: %+v, %v", f.rates, err)
+	}
+	f, err = parseBenchFlags([]string{"--op", "mixed", "--users", "1000", "--create-rate", "50", "--delete-rate", "50"})
+	if err != nil || len(f.rates) != 5 || f.rates["create_user"] != 50 || f.rates["delete_user"] != 50 || f.rates["read"] != 10000 {
+		t.Fatalf("with create and delete: %+v, %v", f.rates, err)
+	}
+	f, err = parseBenchFlags([]string{"--op", "mixed", "--users", "1000", "--create-rate", "50", "--delete-rate", "50", "--scale", "1.5"})
+	if err != nil || f.rates["create_user"] != 75 || f.rates["delete_user"] != 75 || f.rates["read"] != 15000 {
+		t.Fatalf("scaled: %+v, %v", f.rates, err)
+	}
+	if f, err = parseBenchFlags([]string{"--op", "mixed", "--users", "1000", "--create-rate", "0"}); err != nil || len(f.rates) != 3 {
+		t.Fatalf("an explicit zero leaves the stream out: %+v, %v", f.rates, err)
+	}
+	// the new ops closed loop and at a fixed rate
+	if f, err = parseBenchFlags([]string{"--op", "create_user", "--users", "1000", "--pool-users", "300000"}); err != nil || f.openLoop || f.poolUsers != 300000 {
+		t.Fatalf("closed loop create_user: %+v, %v", f, err)
+	}
+	if f, err = parseBenchFlags([]string{"--op", "delete_user", "--users", "1000", "--rate", "50"}); err != nil || !f.openLoop || f.rates["delete_user"] != 50 {
+		t.Fatalf("open loop delete_user: %+v, %v", f, err)
+	}
+	bad := map[string][]string{
+		"create-rate on a plain op":   {"--op", "read", "--users", "10", "--create-rate", "5"},
+		"delete-rate on a rate run":   {"--op", "read", "--users", "10", "--rate", "5", "--delete-rate", "5"},
+		"negative create rate":        {"--op", "mixed", "--users", "10", "--create-rate", "-1"},
+		"pool-users on read":          {"--op", "read", "--users", "10", "--pool-users", "5"},
+		"pool-users on a plain mixed": {"--op", "mixed", "--users", "10", "--pool-users", "5"},
+		"negative pool":               {"--op", "create_user", "--users", "10", "--pool-users", "-5"},
+		"pool above the limit":        {"--op", "create_user", "--users", "10", "--pool-users", "6000000"},
+		"scale without open loop":     {"--op", "create_user", "--users", "10", "--scale", "2"},
+	}
+	for name, args := range bad {
+		if _, err := parseBenchFlags(args); err == nil {
+			t.Errorf("%s: accepted", name)
+		}
+	}
+	if f, err = parseBenchFlags([]string{"--op", "mixed", "--users", "10", "--delete-rate", "5", "--pool-users", "9000"}); err != nil || f.poolUsers != 9000 {
+		t.Errorf("pool-users with a delete stream: %+v, %v", f, err)
+	}
+}
+
+func TestSortedKeysIncludesTheNewStreams(t *testing.T) {
+	got := strings.Join(sortedKeys(map[string]float64{"delete_user": 1, "set_pref": 1, "create_user": 1, "read": 1, "add_view": 1}), ",")
+	if got != "read,add_view,set_pref,create_user,delete_user" {
+		t.Fatal(got)
+	}
+}
+
+func TestExecuteCreateUserClosedLoopCleansUp(t *testing.T) {
+	m := openFixture(t)
+	f, err := parseBenchFlags([]string{"--op", "create_user", "--users", "500", "--concurrency", "4", "--duration", "2s", "--warmup", "0s", "--pool-users", "300"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	res, _, err := executeBench(f, benchDeps{users: m, tags: m, durableDelete: true, connQueue: 256})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !res.Verdict.Passed || res.Throughput.OK != 300 || res.Run.EndedEarly == "" {
+		t.Fatalf("%+v ended early %q", res.Verdict, res.Run.EndedEarly)
+	}
+	if m.UserCount() != 500 {
+		t.Fatalf("%d users left: the created users were not cleaned up (want the 500 loaded ones)", m.UserCount())
+	}
+	joined := strings.Join(res.Notes, "|")
+	if !strings.Contains(joined, "create_user: 300 users were created") || !strings.Contains(joined, "deleted again afterwards") || !strings.Contains(joined, "ended early") {
+		t.Errorf("notes: %s", joined)
+	}
+}
+
+func TestExecuteDeleteUserClosedLoopSetsUpAndCleansUp(t *testing.T) {
+	m := openFixture(t)
+	f, _ := parseBenchFlags([]string{"--op", "delete_user", "--users", "500", "--concurrency", "4", "--duration", "2s", "--warmup", "0s", "--pool-users", "400"})
+	res, _, err := executeBench(f, benchDeps{users: m, tags: m, durableDelete: true, connQueue: 256})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !res.Verdict.Passed || res.Throughput.OK != 400 || res.Run.EndedEarly == "" {
+		t.Fatalf("%+v ended early %q, ok %d", res.Verdict, res.Run.EndedEarly, res.Throughput.OK)
+	}
+	if m.UserCount() != 500 {
+		t.Fatalf("%d users: the loaded users must be untouched and the pool gone", m.UserCount())
+	}
+	joined := strings.Join(res.Notes, "|")
+	if !strings.Contains(joined, "400 users were created beforehand") || !strings.Contains(joined, "outside the measured window") || !strings.Contains(joined, "durable_delete=true") {
+		t.Errorf("notes: %s", joined)
+	}
+}
+
+// The cleanup also runs when the run itself fails after the setup.
+func TestSetupIsCleanedUpWhenTheRunFails(t *testing.T) {
+	m := openFixture(t)
+	// 5 users in the pool, a 300 ms warmup: the pool is used up during the warmup, an error
+	f, _ := parseBenchFlags([]string{"--op", "delete_user", "--users", "500", "--concurrency", "4", "--duration", "1s", "--warmup", "300ms", "--pool-users", "5"})
+	if _, _, err := executeBench(f, benchDeps{users: m, tags: m, durableDelete: true, connQueue: 256}); err == nil {
+		t.Fatal("expected the warmup error")
+	}
+	if m.UserCount() != 500 {
+		t.Fatalf("%d users left after a failed run, want the 500 loaded ones", m.UserCount())
+	}
+}
+
+func TestExecuteMixedWithCreateAndDeleteStreams(t *testing.T) {
+	m := openFixture(t)
+	f, err := parseBenchFlags([]string{"--op", "mixed", "--users", "500", "--items", "200",
+		"--read-rate", "300", "--add-view-rate", "400", "--set-pref-rate", "60", "--create-rate", "80", "--delete-rate", "80",
+		"--duration", "500ms", "--warmup", "100ms", "--max-inflight", "64"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	res, _, err := executeBench(f, benchDeps{users: m, tags: m, durableDelete: true, connQueue: 256})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !res.Verdict.Passed || len(res.OpenLoop.Streams) != 5 {
+		t.Fatalf("%+v streams=%d", res.Verdict, len(res.OpenLoop.Streams))
+	}
+	want := map[string]float64{"read": 300, "add_view": 400, "set_pref": 60, "create_user": 80, "delete_user": 80}
+	for _, s := range res.OpenLoop.Streams {
+		if s.TargetPerSec != want[s.Name] || s.FractionTarget < 0.95 || s.Dropped != 0 || s.OK == 0 {
+			t.Errorf("%s: %+v", s.Name, s)
+		}
+	}
+	if m.UserCount() != 500 {
+		t.Fatalf("%d users left: created users and the unused pool must be cleaned up", m.UserCount())
+	}
+	joined := strings.Join(res.Notes, "|")
+	if !strings.Contains(joined, "create_user:") || !strings.Contains(joined, "delete_user:") {
+		t.Errorf("notes: %s", joined)
+	}
+	text := formatOpenSummary(res)
+	if !strings.Contains(text, "create_user") || !strings.Contains(text, "delete_user") {
+		t.Errorf("summary:\n%s", text)
+	}
+	// the three original streams are unchanged: the active users are still intact
+	for id := int64(0); id < 100; id++ {
+		rec, err := m.GetUser(id)
+		if err != nil || len(rec.Views) > 20 {
+			t.Fatalf("user %d: %v", id, err)
+		}
+	}
+}

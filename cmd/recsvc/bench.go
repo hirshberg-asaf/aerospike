@@ -4,9 +4,12 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"io"
+	"math"
 	"os"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/hirshberg-asaf/aerospike/internal/bench"
@@ -33,6 +36,10 @@ type benchFlags struct {
 	scale       float64
 	maxInflight int // 0: AS_CONN_QUEUE_SIZE
 	lateAfter   time.Duration
+
+	// create_user and delete_user: how many users the run may create (create_user stops there)
+	// or that are created beforehand for it to delete (delete_user). 0: a default size.
+	poolUsers int64
 }
 
 func parseBenchFlags(args []string) (*benchFlags, error) {
@@ -41,13 +48,14 @@ func parseBenchFlags(args []string) (*benchFlags, error) {
 	fs.StringVar(&f.op, "op", "", "operation: "+strings.Join(bench.Names(), ", ")+" (required)")
 	fs.Int64Var(&f.users, "users", 0, "users loaded, IDs 0..users-1 (required)")
 	fs.Int64Var(&f.active, "active-users", 0, "active users 0..active-1 that every operation targets (default users/10, the loader default)")
-	fs.Int64Var(&f.items, "items", 0, "catalog items loaded (required for add_view and mixed)")
+	fs.Int64Var(&f.items, "items", 0, "catalog items loaded (required for add_view and mixed; not used by create_user and delete_user)")
 	fs.IntVar(&f.concurrency, "concurrency", 16, "closed loop only: workers, one outstanding call each")
 	fs.DurationVar(&f.duration, "duration", 30*time.Second, "measured duration")
 	fs.DurationVar(&f.warmup, "warmup", 5*time.Second, "warmup before the measured duration (not recorded)")
 	fs.BoolVar(&f.tags, "tags", true, "read: also fetch the tags of the viewed items (--tags=false to skip the batch; mixed always reads with tags)")
 	fs.Int64Var(&f.seed, "seed", 1, "seed of the random generators")
 	fs.StringVar(&f.out, "out", "", "result file (default results/<op>-<utc-timestamp>.json)")
+	fs.Int64Var(&f.poolUsers, "pool-users", 0, "create_user: stop after creating this many users; delete_user: users created beforehand, outside the measured window, for it to delete (default 200000 closed loop; open loop: sized from the rate and the duration)")
 	// open loop
 	rate := fs.Float64("rate", 0, "OPEN LOOP: requests per second of a single operation (issued on a fixed schedule, latency measured from the scheduled start)")
 	fs.Float64Var(&f.scale, "scale", 1, "open loop: multiply every target rate by this factor (1.5 = 150% of the rates)")
@@ -89,6 +97,9 @@ func parseBenchFlags(args []string) (*benchFlags, error) {
 
 	mixed := len(op.Streams) > 0
 	f.openLoop = mixed || explicit["rate"]
+	if f.poolUsers < 0 || f.poolUsers > 5_000_000 {
+		return nil, errors.New("bench: --pool-users must be between 0 and 5000000 (each user is about 2.2 KB on each node)")
+	}
 	if !f.openLoop {
 		for _, name := range []string{"scale", "max-inflight", "late-after"} {
 			if explicit[name] {
@@ -102,6 +113,9 @@ func parseBenchFlags(args []string) (*benchFlags, error) {
 		}
 		if f.concurrency <= 0 {
 			return nil, errors.New("bench: --concurrency must be positive")
+		}
+		if explicit["pool-users"] && f.op != "create_user" && f.op != "delete_user" {
+			return nil, errors.New("bench: --pool-users only applies to create_user and delete_user")
 		}
 		return f, nil
 	}
@@ -123,7 +137,11 @@ func parseBenchFlags(args []string) (*benchFlags, error) {
 		}
 		f.tags = true
 		for _, sp := range op.Streams {
-			f.rates[sp.Name] = *streamFlags[sp.Flag] * f.scale
+			r := *streamFlags[sp.Flag]
+			if sp.Optional && r == 0 {
+				continue // an optional stream that was not asked for
+			}
+			f.rates[sp.Name] = r * f.scale
 		}
 	} else {
 		for flagName := range streamFlags {
@@ -138,7 +156,18 @@ func parseBenchFlags(args []string) (*benchFlags, error) {
 			return nil, fmt.Errorf("bench: the target rate of %s must be positive", name)
 		}
 	}
+	if explicit["pool-users"] && f.rates["create_user"] == 0 && f.rates["delete_user"] == 0 {
+		return nil, errors.New("bench: --pool-users only applies to create_user and delete_user")
+	}
 	return f, nil
+}
+
+// wants reports whether the run uses the create_user or delete_user operation.
+func (f *benchFlags) wants(name string) bool {
+	if f.openLoop {
+		return f.rates[name] > 0
+	}
+	return f.op == name
 }
 
 // benchDeps is what a run needs besides the flags; recsvc bench fills it with
@@ -164,8 +193,16 @@ func executeBench(f *benchFlags, d benchDeps) (*bench.Result, *bench.Outcome, er
 		Svc: metrics.WrapService(service.New(ms, ms), rec), Users: ms,
 		Items: f.items, Active: f.active, WithTags: f.tags, PrefsPool: pool,
 	}
+	finish, err := prepareIDs(f, d, env)
+	if err != nil {
+		return nil, nil, err
+	}
+	defer finish() // also on every error path; it runs only once
 	if f.openLoop {
 		res, err := executeOpen(f, d, op, env, rec)
+		if res != nil {
+			res.Notes = append(res.Notes, finish()...)
+		}
 		return res, nil, err
 	}
 	opts := bench.Options{Concurrency: f.concurrency, Duration: f.duration, Warmup: f.warmup, Seed: f.seed, Progress: d.progress}
@@ -192,7 +229,87 @@ func executeBench(f *benchFlags, d benchDeps) (*bench.Result, *bench.Outcome, er
 	if res.ClientSaturation.CPUUtilization > 0.7 {
 		res.Notes = append(res.Notes, fmt.Sprintf("client CPU utilization is %.0f%%: check the client before attributing limits to the servers", 100*res.ClientSaturation.CPUUtilization))
 	}
+	res.Notes = append(res.Notes, finish()...)
 	return res, out, nil
+}
+
+// prepareIDs sets up what create_user and delete_user need, OUTSIDE the measured window:
+// a source of fresh user IDs for create_user, and for delete_user a pool of users created
+// beforehand (with preferences of the standard size). It returns a function that cleans up
+// what the run left behind (users created by create_user, users of the pool that were not
+// deleted) and describes what it did; the function runs only once, however often it is called.
+func prepareIDs(f *benchFlags, d benchDeps, env *bench.Env) (finish func() []string, err error) {
+	var w io.Writer
+	if d.progress != nil {
+		w = d.progress
+	}
+	say := func(format string, args ...any) {
+		if w != nil {
+			fmt.Fprintf(w, format+"\n", args...)
+		}
+	}
+	workers := 64
+	if d.connQueue > 0 {
+		workers = min(workers, d.connQueue)
+	}
+	now := time.Now()
+	window := f.warmup + f.duration
+	size := func(stream string) int64 {
+		switch {
+		case f.poolUsers > 0:
+			return f.poolUsers
+		case f.openLoop: // the schedule is fixed, so the need is known: rate x time, with 25% margin
+			return int64(math.Ceil(f.rates[stream]*window.Seconds()*1.25)) + 1000
+		}
+		return 200_000
+	}
+
+	var cleanups []func() string
+	if f.wants("create_user") {
+		src := &bench.IDSource{Base: bench.RunIDBase(bench.CreateIDBase, now), Max: size("create_user")}
+		env.CreateIDs = src
+		cleanups = append(cleanups, func() string {
+			n := src.Issued()
+			done, err := bench.CleanupUsers(d.users, src.Base, n, workers, w)
+			if err != nil {
+				return fmt.Sprintf("create_user: %d users were created (IDs from %d); cleanup deleted %d and FAILED: %v", n, src.Base, done, err)
+			}
+			return fmt.Sprintf("create_user: %d users were created (at most %d allowed) with preferences of the standard size and no views, and deleted again afterwards (%d deletes)", n, src.Max, done)
+		})
+	}
+	if f.wants("delete_user") {
+		n := size("delete_user")
+		pool := &bench.IDPool{Base: bench.RunIDBase(bench.DeleteIDBase, now), N: n}
+		say("setup: creating %d users for delete_user (outside the measured window) ...", n)
+		t0 := time.Now()
+		if err := bench.SetupUsers(d.users, pool.Base, n, workers, w); err != nil {
+			bench.CleanupUsers(d.users, pool.Base, n, workers, nil) // best effort: remove what was created
+			return nil, fmt.Errorf("bench: setup of the delete_user pool failed: %w", err)
+		}
+		say("setup: %d users created in %v", n, time.Since(t0).Round(time.Millisecond))
+		env.DeletePool = pool
+		cleanups = append(cleanups, func() string {
+			used := pool.Consumed()
+			done, err := bench.CleanupUsers(d.users, pool.Base+used, n-used, workers, w)
+			if err != nil {
+				return fmt.Sprintf("delete_user: %d users were created beforehand, the run took %d; cleanup of the other %d deleted %d and FAILED: %v", n, used, n-used, done, err)
+			}
+			return fmt.Sprintf("delete_user: %d users were created beforehand (setup, outside the measured window, preferences of the standard size, no views); the run took %d of them and deleted them with the configured delete (durable_delete=%t); the other %d were deleted afterwards",
+				n, used, d.durableDelete, n-used)
+		})
+	}
+	var once sync.Once
+	var notes []string
+	return func() []string {
+		once.Do(func() {
+			for _, c := range cleanups {
+				msg := c()
+				say("cleanup: %s", msg)
+				notes = append(notes, msg)
+			}
+		})
+		return notes
+	}, nil
 }
 
 // executeOpen runs the open-loop (fixed-rate) streams of op.
@@ -354,13 +471,13 @@ func runBench(args []string) error {
 	return nil
 }
 
-// sortedKeys orders stream names: read, add_view, set_pref first, then the others alphabetically.
+// sortedKeys orders stream names: read, add_view, set_pref, create_user, delete_user, then any others alphabetically.
 func sortedKeys(m map[string]float64) []string {
 	keys := make([]string, 0, len(m))
 	for k := range m {
 		keys = append(keys, k)
 	}
-	rank := map[string]int{"read": 0, "add_view": 1, "set_pref": 2}
+	rank := map[string]int{"read": 0, "add_view": 1, "set_pref": 2, "create_user": 3, "delete_user": 4}
 	sort.Slice(keys, func(i, j int) bool {
 		ri, iok := rank[keys[i]]
 		rj, jok := rank[keys[j]]
