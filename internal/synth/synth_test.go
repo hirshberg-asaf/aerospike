@@ -1,10 +1,12 @@
 package synth
 
 import (
-	"encoding/json"
+	"fmt"
 	"reflect"
 	"testing"
 	"time"
+
+	as "github.com/aerospike/aerospike-client-go/v8"
 
 	"github.com/hirshberg-asaf/aerospike/internal/model"
 )
@@ -22,27 +24,66 @@ func TestDeterministic(t *testing.T) {
 
 func TestPrefsShape(t *testing.T) {
 	p := Prefs(9)
-	if len(p) != 14 { // 12 categorical + brand_affinity + category_weights
-		t.Errorf("%d top-level fields", len(p))
+	if len(p) != prefsFieldCount {
+		t.Errorf("%d top-level fields, want %d", len(p), prefsFieldCount)
 	}
-	if b := p["brand_affinity"].([]any); len(b) != 20 {
+	if b := p["brand_affinity"].([]any); len(b) != brandAffinityCount {
 		t.Errorf("%d brand affinities", len(b))
 	}
-	if w := p["category_weights"].(map[string]any); len(w) != 30 {
+	if w := p["category_weights"].(map[string]any); len(w) != categoryWeightCount {
 		t.Errorf("%d category weights", len(w))
+	}
+	if r := p["recent_searches"].([]any); len(r) != recentSearchCount {
+		t.Errorf("%d recent searches", len(r))
 	}
 }
 
-// The bounds are around the JSON length measured on the development machine
-// (about 1.5 KB). They guard the generator, not the server storage size.
-func TestPrefsJSONSizeRoughlyOneAndAHalfKB(t *testing.T) {
-	total := 0
-	for i := int64(0); i < 200; i++ {
-		b, _ := json.Marshal(Prefs(i))
-		total += len(b)
+// encodedSize is the size of the document as the Aerospike client packs it.
+func encodedSize(t *testing.T, p model.Prefs) int {
+	t.Helper()
+	n, err := as.NewValue(map[string]any(p)).EstimateSize()
+	if err != nil {
+		t.Fatal(err)
 	}
-	if avg := total / 200; avg < 1300 || avg > 1800 {
-		t.Errorf("average prefs JSON length %d bytes outside 1300..1800", avg)
+	return n
+}
+
+// wantEncodedSize is the packed size of EVERY generated preferences document. On the
+// server a record holds about 65 more bytes of overhead (measured: 1,481.6 stored
+// against 1,416.8 packed for the previous generator), and each view about 13 bytes,
+// so a user with 20 views is predicted at about 2,507 bytes (the customer's 2.5 KB).
+// If you change the generator, this number and docs/model.md change with it.
+const wantEncodedSize = 2180
+
+// Every document must encode to exactly the same size, otherwise overwriting a
+// user's preferences (set_pref) would change the size of the record.
+func TestEveryPrefsDocumentHasTheSameEncodedSize(t *testing.T) {
+	for i := int64(0); i < 20000; i++ {
+		if n := encodedSize(t, Prefs(i)); n != wantEncodedSize {
+			t.Fatalf("user %d: encoded size %d, want %d", i, n, wantEncodedSize)
+		}
+	}
+}
+
+// set_pref writes documents of the same size and structure as the loaded ones.
+func TestPoolDocumentsMatchTheLoadedOnes(t *testing.T) {
+	pool := PrefsPool(32)
+	if len(pool) != 32 {
+		t.Fatalf("pool of %d", len(pool))
+	}
+	loaded := Prefs(0)
+	distinct := map[string]bool{}
+	for i, doc := range pool {
+		if err := ValidatePrefsStructure(doc); err != nil {
+			t.Fatalf("pool[%d]: %v", i, err)
+		}
+		if encodedSize(t, doc) != encodedSize(t, loaded) {
+			t.Fatalf("pool[%d] encodes to %d bytes, a loaded document to %d", i, encodedSize(t, doc), encodedSize(t, loaded))
+		}
+		distinct[fmt.Sprint(doc["brand_affinity"])] = true
+	}
+	if len(distinct) < 30 {
+		t.Errorf("the pool has only %d distinct documents", len(distinct))
 	}
 }
 

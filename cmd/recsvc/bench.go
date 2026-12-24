@@ -10,7 +10,6 @@ import (
 
 	"github.com/hirshberg-asaf/aerospike/internal/bench"
 	"github.com/hirshberg-asaf/aerospike/internal/metrics"
-	"github.com/hirshberg-asaf/aerospike/internal/model"
 	"github.com/hirshberg-asaf/aerospike/internal/service"
 	"github.com/hirshberg-asaf/aerospike/internal/store"
 	"github.com/hirshberg-asaf/aerospike/internal/synth"
@@ -80,10 +79,7 @@ func executeBench(f *benchFlags, d benchDeps) (*bench.Result, *bench.Outcome, er
 	op, _ := bench.Lookup(f.op)
 	rec := metrics.NewRecorder()
 	ms := metrics.WrapStore(d.users, d.tags, rec)
-	pool := make([]model.Prefs, 32)
-	for i := range pool {
-		pool[i] = synth.Prefs(int64(1_000_000 + i))
-	}
+	pool := synth.PrefsPool(32) // same size and structure as the loaded documents
 	env := &bench.Env{
 		Svc: metrics.WrapService(service.New(ms, ms), rec), Users: ms,
 		Items: f.items, Active: f.active, WithTags: f.tags, PrefsPool: pool,

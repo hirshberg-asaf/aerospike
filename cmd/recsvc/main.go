@@ -24,6 +24,8 @@ func main() {
 		err = runVerify(os.Args[2:])
 	case "inspect":
 		err = runInspect(os.Args[2:])
+	case "stats":
+		err = runStats(os.Args[2:])
 	case "load":
 		err = runLoad(os.Args[2:])
 	case "bench":
@@ -41,5 +43,5 @@ func main() {
 }
 
 func usage() {
-	fmt.Fprintln(os.Stderr, "usage: recsvc {check|demo|load|bench|verify|inspect|version} [flags]")
+	fmt.Fprintln(os.Stderr, "usage: recsvc {check|demo|load|bench|verify|inspect|stats|version} [flags]")
 }

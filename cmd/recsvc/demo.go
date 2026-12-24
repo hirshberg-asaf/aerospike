@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"reflect"
 	"time"
 
 	as "github.com/aerospike/aerospike-client-go/v8"
@@ -253,7 +254,8 @@ func runScenario(d demoDeps) (pass, fail int) {
 		}
 		got, _ := rec.Prefs["brand_affinity"].([]any)
 		want, _ := newPrefs["brand_affinity"].([]any)
-		return check(len(rec.Views) == 2 && len(got) == 20 && got[0] == want[0], "views %d, first brand %v want %v", len(rec.Views), got, want[0])
+		return check(len(rec.Views) == 2 && len(want) > 0 && reflect.DeepEqual(got, want),
+			"views %d, brand list equals the new one: %t", len(rec.Views), reflect.DeepEqual(got, want))
 	})
 
 	step("AddView for a user that does not exist returns ErrUserNotFound and creates no record", func() error {

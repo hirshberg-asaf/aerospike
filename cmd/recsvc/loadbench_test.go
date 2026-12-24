@@ -118,3 +118,21 @@ func TestExecuteBenchDiagnosticNoteWhenDurableDeleteIsOff(t *testing.T) {
 		t.Errorf("notes: %s", b)
 	}
 }
+
+func TestBytesPerRecord(t *testing.T) {
+	b, ok := bytesPerRecord(map[string]string{"objects": "10000", "data_used_bytes": "22447000"})
+	if !ok || b != 2244.7 {
+		t.Fatalf("%v %v", b, ok)
+	}
+	for _, m := range []map[string]string{{}, {"objects": "0", "data_used_bytes": "5"}, {"objects": "5"}, {"objects": "x", "data_used_bytes": "5"}} {
+		if _, ok := bytesPerRecord(m); ok {
+			t.Errorf("%v accepted", m)
+		}
+	}
+	if line := nodeStatLine(map[string]string{"objects": "2", "tombstones": "0", "data_used_bytes": "10"}); !strings.Contains(line, "bytes/record=5.0") {
+		t.Error(line)
+	}
+	if line := nodeStatLine(map[string]string{"objects": "2"}); !strings.Contains(line, "data_used_bytes=n/a") || strings.Contains(line, "bytes/record") {
+		t.Error(line)
+	}
+}

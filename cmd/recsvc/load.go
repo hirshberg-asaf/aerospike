@@ -84,8 +84,10 @@ type loadResultFile struct {
 	ServerObjects map[string][]map[string]string `json:"server_set_statistics"`
 	ServerCheck   map[string]string              `json:"server_count_check"`
 	Policies      map[string]any                 `json:"effective_client_policies"`
-	Config        string                         `json:"config_redacted"`
-	Notes         []string                       `json:"notes,omitempty"`
+	// BytesPerRecord is data_used_bytes / objects per node (it includes 48 bytes per tombstone).
+	BytesPerRecord map[string][]float64 `json:"server_bytes_per_record"`
+	Config         string               `json:"config_redacted"`
+	Notes          []string             `json:"notes,omitempty"`
 }
 
 // runLoad bulk-loads synthetic data. With --truncate it first prints the
@@ -143,6 +145,7 @@ func runLoad(args []string) error {
 	// The server's own object count per set, per node.
 	serverObjects := map[string][]map[string]string{}
 	serverCheck := map[string]string{}
+	bytesPerRecordByNode := map[string][]float64{}
 	var notes []string
 	for _, c := range []struct {
 		set      string
@@ -154,6 +157,11 @@ func runLoad(args []string) error {
 			continue
 		}
 		serverObjects[c.set] = perNode
+		for _, m := range perNode {
+			if b, ok := bytesPerRecord(m); ok {
+				bytesPerRecordByNode[c.set] = append(bytesPerRecordByNode[c.set], b)
+			}
+		}
 		fmt.Printf("load: server object count of set %q (%d records written):\n", c.set, c.expected)
 		var sum int64
 		for i, m := range perNode {
@@ -164,7 +172,7 @@ func runLoad(args []string) error {
 			}
 			n, _ := strconv.ParseInt(obj, 10, 64)
 			sum += n
-			fmt.Printf("  node %d/%d: objects=%s tombstones=%s data_used_bytes=%s\n", i+1, len(perNode), obj, orNA(m["tombstones"]), orNA(m["data_used_bytes"]))
+			fmt.Printf("  node %d/%d: %s\n", i+1, len(perNode), nodeStatLine(m))
 		}
 		verdict := explainCount(sum, c.expected, replicationFactor)
 		serverCheck[c.set] = fmt.Sprintf("sum over nodes %d: %s", sum, verdict)
@@ -192,7 +200,7 @@ func runLoad(args []string) error {
 			"writes": float64(res.UsersOK+res.ItemsOK) / max(secs, 1e-9),
 		},
 		Errors: res.Errors, ErrorSamples: res.ErrorSamples, Latency: res.Latency,
-		ServerObjects: serverObjects, ServerCheck: serverCheck,
+		ServerObjects: serverObjects, ServerCheck: serverCheck, BytesPerRecord: bytesPerRecordByNode,
 		Policies: a.pol.Effective(), Config: a.cfg.Redacted(), Notes: notes,
 	}
 	if err := bench.WriteJSON(out, file); err != nil {
