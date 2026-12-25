@@ -49,4 +49,4 @@ bench: 1566000 calls in 60.0s: 26100 ok/s; client CPU 140.4s, utilization 29%; m
 the 49 late slots: 48 of them (add_view) are in the first measured interval (run time 10 s to 15 s), none later. dropped 0.
 bench: PASS: every stream reached at least 95% of its target and 0 of 1566000 calls failed (0.00%)
 
----- MIXED 1.5 x: NOT AVAILABLE (see above) ----
+---- MIXED 1.5 x: not in this capture. LATER: the run had completed (results/mixed-20261225T091848Z.json, started 09:18:49Z); see docs/10m-mixed-1.5x-runs table in docs/mixed-1.5x-runs.md and docs/10m-mixed-1.5x-rerun-output.txt ----

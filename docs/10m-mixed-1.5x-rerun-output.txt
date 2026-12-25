@@ -1,0 +1,36 @@
+Second 1.5 x mixed run at 10,000,000 users (1,000,000 active, 2,000,000 items), with create_user 75/s and delete_user 75/s, on the
+client machine against the real cluster (server build 8.2.1.0, 2 nodes, AP, RF 2, namespace ecom03), binary recsvc 777dd5d.
+Run started 10:31:12Z on 2026-12-25 (result file results/mixed-20261225T103112Z.json, NOT yet copied back when this was written),
+measured window 10:31:22Z to 10:32:22Z. Shell prompt lines and the config line removed; interval lines shortened. No addresses.
+The first 1.5 x run at 10M (09:18:49Z) is in results/mixed-20261225T091848Z.json: it DID complete.
+
+[warmup     5.0s] read=14996/s p99=2365us ... errors=0 dropped=0 late=0 inflight=42
+[warmup    10.0s] read=15001/s p99=2969us ... errors=0 dropped=0 late=0 inflight=34
+[measure   15.0s] read=14999/s p99=2863us add_view p99=1318us set_pref p99=1232us create_user p99=1099us delete_user p99=1124us errors=0 dropped=0 late=20 inflight=35
+[measure   20.0s] read p99=2557us ... late=31
+[measure   25.0s] read p99=2839us   [measure 30.0s] 2537   [measure 35.0s] 2851   [measure 40.0s] 2921   [measure 45.0s] 2787   (late=31 throughout)
+[measure   50.0s] read p99=3135us   [measure 55.0s] 2957 (late=33)   [measure 60.0s] 3025   [measure 65.0s] 3087   (late=33)
+[measure   70.0s] read p99=3263us add_view p99=1270us set_pref p99=1159us create_user p99=1158us delete_user p99=1282us errors=0 dropped=0 late=35 inflight=13
+operation         count      ok timeout not_found  other   p50(us)   p90(us)   p99(us) p99.9(us)   max(us)
+add_view        1350006 1350006       0         0      0       489       713      1117      1661      3847
+create_user        4500    4500       0         0      0       484       669       906      1398      2149
+delete_user        4500    4500       0         0      0       449       642      1023      1707      2423
+profile_total    900010  900010       0         0      0      1257      1802      2865      4143      8079
+set_pref          89999   89999       0         0      0       518       719      1017      1691      3497
+tags_batch       900010  900010       0         0      0       941      1411      2495      3725      7375
+user_get         899997  899997       0         0      0       289       485       847      1244      3361
+stream     target/s  achieved/s %target    issued  dropped    late | p50(us) p99(us) p99.9(us)   max(us) |   svc p99 delay p99 | errors
+read          15000     15000.0  100.0%    900000        0      15 |    1286    2909     4179      8091 |      2879       225 |      0
+add_view      22500     22500.0  100.0%   1350000        0      16 |     517    1264     1781      3857 |      1176       222 |      0
+set_pref       1500      1500.0  100.0%     90000        0       4 |     553    1162     1876      3523 |      1084       241 |      0
+create_user        75        75.0  100.0%      4500        0       0 |     564    1286     1657      2197 |      1128       237 |      0
+delete_user        75        75.0  100.0%      4500        0       0 |     485    1191     1748      2463 |      1097       246 |      0
+dropped slots 0, late slots 35 (late = issued more than 1000us after the schedule), max in flight 256
+bench: 2349000 calls in 60.0s: 39150 ok/s; client CPU 219.9s, utilization 46% of 8 cores
+bench: machine: nproc=8 GOMAXPROCS=8 | CPU during the window: user 33.9% system 8.7% idle 52.1% iowait 0.0% steal 0.0% irq+softirq 5.4% | ctx switches 185653/s
+bench: PASS: every stream reached at least 95% of its target and 0 of 2349000 calls failed (0.00%)
+cleanup: create_user: 5250 users created and deleted again; delete_user: 7563 created beforehand, 5250 taken by the run, 2313 deleted afterwards
+
+verify --users 10000000 --sample 5000: 0 missing, 0 violations; INFO 1 user holds a stored view older than 7 days (oldest 168h12m: 12 minutes over)
+stats users: node 1/2 and 2/2: objects=10000000 tombstones=646222 data_used_bytes=22681549952 bytes/record=2268.2 (2265.1 without the 646222 tombstones)
+stats items: objects=2000000 tombstones=0

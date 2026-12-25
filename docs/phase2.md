@@ -19,8 +19,9 @@ Limits: single 60 s runs, 100,000 active users, no repetition, no 10M-user data 
 Commands in `docs/runbook.md` section 8; results in `docs/10m-session-output.txt` and the log: load 2 min 12 s, 0 errors, 2,259.6 bytes per
 user, 22.95 GB per node; the six single operations 4% to 13% slower at p99 than at 1M, 0 errors; the peak mix (read 10,000, `add_view` 15,000,
 `set_pref` 1,000, creates and deletes 50 per second): all at 100%, read p99 1.76 ms (the same as at 1M), writes under 1.1 ms. The 1.5 x run at
-10M did not produce a result; whether it ran or was interrupted is not known (check `recsvc stats`: users must be exactly 10,000,000).
-Tombstones were not removed after 21.6 hours.
+10M: it HAD completed (`results/mixed-20261225T091848Z.json`) and was run once more. **At 10M users the 1.5 x read p99 is 2.67 and 2.91 ms,
+under 3 ms by 12% and 3%** (3.1 to 3.5 ms at 1M); `docs/mixed-1.5x-runs.md` has both tables. `stats` shows 10,000,000 users objects: nothing left behind.
+Tombstones were not removed in the 21.6 hours before the load (the load's truncate cleared them); check again tomorrow after 09:20Z.
 
 ## Suggested next experiments (not run)
 0. DONE (third 1.5 x run, `docs/mixed-1.5x-rerun-output.txt`): without the create and delete streams the read p99 is 3.33 ms,

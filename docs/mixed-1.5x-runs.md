@@ -7,7 +7,7 @@ Every run reached 100.0% of every target rate with 0 errors; none was stopped by
 
 | | Run A | Run B | Run C |
 |---|---|---|---|
-| result file | `results/mixed-20261224T105334Z.json` | `results/mixed-20261224T113428Z.json` | `mixed-20261224T114406Z.json` on the client machine, **not yet copied back**; the figures are from the console output (`docs/mixed-1.5x-rerun-output.txt`) |
+| result file | `results/mixed-20261224T105334Z.json` | `results/mixed-20261224T113428Z.json` | `results/mixed-20261224T114406Z.json` (copied back since; the console output is in `docs/mixed-1.5x-rerun-output.txt`) |
 | binary | b83a141 | d1a7d77 | d1a7d77 |
 | data set | 1M users, 100K active, 200K items | the same | the same |
 | streams | 3: read, `add_view`, `set_pref` | 5: the three plus `create_user` 75/s and `delete_user` 75/s | 3: the same as A |
@@ -27,3 +27,30 @@ Every run reached 100.0% of every target rate with 0 errors; none was stopped by
 - **Run C has no create or delete streams and is close to run B (+4% from C to B), so those streams are not the cause**; the step from A to C (+6.5%) could be the state of the cluster or noise: one run of each cannot separate them.
 - **A stall interval** is the 5-second interval in which the late or dropped counters jumped. Each 1.5 x run has one; no run at the peak has one. Run C is the only run in which slots were dropped (the cluster-wide in-flight cap of 256 was reached); dropped slots do not change the verdict, they set `saturated: true` and print a WARNING.
 - **What is not known:** the cause of the stalls. The tool records no Go garbage-collection or scheduler statistics (decided not to add them); steal is 0.0% and the client is about half idle in every run.
+
+# The 1.5 x runs at 10,000,000 users
+
+Same conditions as above except the data set: **10,000,000 users, 1,000,000 of them active, 2,000,000 items** (the customer's size), with the
+create and delete streams at 75 per second each; binary 777dd5d; all times UTC; latencies in microseconds from the scheduled start.
+Both runs reached 100.0% of every target with 0 errors and 0 dropped slots (`saturated: false`).
+
+| | Run R1 | Run R2 |
+|---|---|---|
+| result file | `results/mixed-20261225T091848Z.json` | `mixed-20261225T103112Z.json` on the client machine, **not yet copied back**; figures from the console (`docs/10m-mixed-1.5x-rerun-output.txt`) |
+| streams | 5: read 15,000, `add_view` 22,500, `set_pref` 1,500, `create_user` 75, `delete_user` 75 per second | the same |
+| run start (UTC) / measured window (UTC) | 09:18:49 / 09:18:59 to 09:19:59 | 10:31:12 / 10:31:22 to 10:32:22 |
+| state of the cluster | right after the load, the single operations and the peak run (about 6 minutes after the load's tombstones were cleared) | 73 minutes later, after R1 |
+| read p50 / p99 / p99.9 / max | 1,223 / **2,671** / 4,071 / 7,711 | 1,286 / **2,909** / 4,179 / 8,091 |
+| `tags_batch` p99 / `user_get` p99 | 2,231 / 830 | 2,495 / 847 |
+| `add_view` / `set_pref` / `create_user` / `delete_user` p99 | 1,238 / 1,126 / 1,175 / 1,109 | 1,264 / 1,162 / 1,286 / 1,191 |
+| the 12 interval p99s of the read: median, number over 3,000 | 2,679; 0 of 12 (range 2,437 to 2,909) | 2,892; 4 of 12 (range 2,537 to 3,263; the later intervals are higher) |
+| late slots / dropped slots | 280 (read 86, `add_view` 186, `set_pref` 8) / 0 | 35 (read 15, `add_view` 16, `set_pref` 4) / 0 |
+| late slots by interval | not in the JSON | 20 in 10:31:22 to 10:31:27, 11 in 10:31:27 to 10:31:32, then 2 and 2 |
+| client process CPU / machine idle / steal | 45% / 53.7% / 0.0% | 46% / 52.1% / 0.0% |
+
+At the same data size the peak (1 x, 50/s create and delete) gave a read p99 of 1,758 (`results/mixed-20261225T091738Z.json`, 09:17:38Z).
+
+## Reading the 10M table
+- **At the customer's data size the read p99 at 1.5 x is 2.67 and 2.91 ms: under 3 ms in both runs, with a margin of only 12% and 3%.** At 1M users it was 3.13, 3.48 and 3.33 ms (over). The tag batch p99 is 2.2 to 2.5 ms against 2.8 to 3.1 ms. The same rates are spread over ten times as many users and items; whether that is the reason (less contention on hot records) was not tested.
+- **The two 10M runs differ by 9%**, and run R2's p99 drifts upward during the 60 s (median of its first six intervals 2,845, of its last six 3,056); R1 does not. One run of each: no conclusion about a trend.
+- **No stall like those at 1M:** no dropped slots, no interval p99 above 3.3 ms. The late slots are few (0.012% and 0.0015% of 2.35 million), and in R2 and in the 10M peak run (48 late `add_view` slots in the first 5 seconds of the measured window) they cluster right after the warmup ends; not seen at 1M; cause not determined (it may be an effect of the switch from warmup to measurement in the tool).
