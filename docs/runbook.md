@@ -166,3 +166,16 @@ go). Run it inside `screen`; the whole session takes roughly half an hour, the l
 Leave `--create-rate 50 --delete-rate 50` out of `$MIXED` to run the three-stream mix of the earlier 1M runs A and C. A run in
 which slots were dropped prints a `WARNING: SATURATED` line and has `saturated: true` in `open_loop`; it still passes or fails
 by the rate and error rules. Copy only the JSON files back: `scp -J ... '<user>@<client>:~/aerospike/results/*.json' results/`.
+
+## 9. Stepped load of about 10 minutes, for watching in Grafana (`scripts/stepped-load.sh`)
+
+Three open-loop mixed runs in a row at 1.5x, 1.75x and 2.0x the customer's peak (200 s measured + 10 s warmup each; 15,000 / 22,500 / 1,500
+requests per second at 1.5x up to 20,000 / 30,000 / 2,000 at 2.0x), on the 10M-user data set. No create or delete streams, so that
+Ctrl-C at any moment leaves nothing behind. It stops at the first step that fails (a stream under 95% of its rate, or more than 1% errors),
+prints the UTC time of every step, writes everything to `loadtest-<timestamp>.log`, and runs `verify` and `stats` at the end.
+
+    scp -J <user>@<bastion> scripts/stepped-load.sh <user>@<client>:~/aerospike/        # from the laptop
+    cd ~/aerospike && bash stepped-load.sh                                              # on the client machine
+
+Settings through environment variables (`STEPS="1.5 1.75 2.0"`, `STEP_SECONDS=200`, `USERS`, `ACTIVE`, `ITEMS`). Expected client CPU,
+by arithmetic from the 1.5x runs (46%): about 54% at 1.75x and 61% at 2.0x. Dropped slots print a WARNING but do not stop the script.
