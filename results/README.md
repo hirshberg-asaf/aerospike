@@ -20,6 +20,15 @@ no host addresses and no credentials (reviewed: no address-like string in any fi
 | `create_user-20261224T112800Z.json`, `delete_user-20261224T112814Z.json` | closed loop, concurrency 8, 10 s | d1a7d77 | 1M users | users created and deleted in separate ID ranges, cleaned up afterwards; the `start_utc` of the delete run is after its setup |
 | `mixed-20261224T112915Z.json`, `mixed-20261224T113428Z.json` | OPEN LOOP as above plus `create_user` 50 and `delete_user` 50 per second, then 1.5 x (75 each) | d1a7d77 | 100,000 active users | five streams; the cleanup of the created and unused users is in `notes` |
 
+| `load-20261225T091214Z.json` | load, 10M users / 2M items, 10% active | 777dd5d | 10,000,000 / 2,000,000 | 2,259.6 bytes per user; 22.95 GB per node |
+| `read-20261225T091448Z.json`, `read-20261225T091523Z.json`, `add_view-20261225T091558Z.json`, `set_pref-20261225T091633Z.json` | closed loop, concurrency 16, 30 s: read with and without tags, `add_view`, `set_pref` | 777dd5d | 10M users, 1M active | the first interval series with `host_cpu`, `nproc` and `saturated`-era binary |
+| `create_user-20261225T091708Z.json`, `delete_user-20261225T091721Z.json` | closed loop, concurrency 8, 10 s | 777dd5d | 10M users | |
+| `mixed-20261225T091738Z.json` | OPEN LOOP peak (10,000 / 15,000 / 1,000) plus create and delete 50/s each | 777dd5d | 10M users, 1M active | |
+| `mixed-20261225T091848Z.json` | OPEN LOOP 1.5 x plus create and delete 75/s each (run R1) | 777dd5d | 10M users, 1M active | the run lost in a garbled terminal capture; it had completed |
+| `mixed-20261224T114406Z.json` | OPEN LOOP 1.5 x, no create or delete (run C of the 1M table) | d1a7d77 | 1M users | before the `saturated` field existed: the 99 dropped slots are in `dropped_slots`, the flag is absent |
+
+`mixed-20261225T103112Z.json` (run R2, 1.5 x at 10M) was written on the client machine and is not in this folder yet.
+
 The fifteen files above the mixed runs are closed loop at concurrency 16, one operation at a time. All bench runs: 0 errors, verdict PASS.
 
 ## Known defects of the older files (the summary figures are NOT affected)

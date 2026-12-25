@@ -1,0 +1,111 @@
+{
+  "schema": 1,
+  "start_utc": "2026-12-25T09:12:14Z",
+  "end_utc": "2026-12-25T09:14:26Z",
+  "git_commit": "777dd5d",
+  "go_version": "go1.26.0",
+  "flags": {
+    "active_fraction": 0.1,
+    "items": 2000000,
+    "truncate": true,
+    "users": 10000000,
+    "workers": 64
+  },
+  "counts": {
+    "active_users": 1000000,
+    "items_ok": 2000000,
+    "users_ok": 10000000,
+    "views_written": 12492732
+  },
+  "duration_sec": 132.219944452,
+  "rates_per_sec": {
+    "items": 15126.310998610827,
+    "users": 75631.55499305413,
+    "writes": 90757.86599166496
+  },
+  "errors_by_class": {},
+  "latency_us": [
+    {
+      "name": "load_item",
+      "count": 2000000,
+      "ok": 2000000,
+      "timeout": 0,
+      "not_found": 0,
+      "other": 0,
+      "p50_us": 440,
+      "p90_us": 606,
+      "p99_us": 1028,
+      "p99_9_us": 3065,
+      "max_us": 20463
+    },
+    {
+      "name": "load_user",
+      "count": 10000000,
+      "ok": 10000000,
+      "timeout": 0,
+      "not_found": 0,
+      "other": 0,
+      "p50_us": 618,
+      "p90_us": 1218,
+      "p99_us": 2265,
+      "p99_9_us": 4087,
+      "max_us": 13071
+    }
+  ],
+  "server_set_statistics": {
+    "items": [
+      {
+        "data_used_bytes": "352000000",
+        "objects": "2000000",
+        "tombstones": "0"
+      },
+      {
+        "data_used_bytes": "352000000",
+        "objects": "2000000",
+        "tombstones": "0"
+      }
+    ],
+    "users": [
+      {
+        "data_used_bytes": "22595852080",
+        "objects": "10000000",
+        "tombstones": "0"
+      },
+      {
+        "data_used_bytes": "22595852080",
+        "objects": "10000000",
+        "tombstones": "0"
+      }
+    ]
+  },
+  "server_count_check": {
+    "items": "sum over nodes 4000000: matches the 2000000 records written x replication factor 2 (the counter counts every stored copy)",
+    "users": "sum over nodes 20000000: matches the 10000000 records written x replication factor 2 (the counter counts every stored copy)"
+  },
+  "effective_client_policies": {
+    "batch_total_timeout_ms": 100,
+    "commit_level": "COMMIT_ALL",
+    "conn_queue_size": 256,
+    "durable_delete": true,
+    "limit_conns_to_queue": true,
+    "max_retries_read": 2,
+    "max_retries_write": 0,
+    "min_conns_per_node": 64,
+    "read_mode_ap": "ONE",
+    "read_replica": "SEQUENCE",
+    "read_total_timeout_ms": 100,
+    "record_ttl": "never_expire",
+    "write_total_timeout_ms": 200
+  },
+  "server_bytes_per_record": {
+    "items": [
+      176,
+      176
+    ],
+    "users": [
+      2259.585208,
+      2259.585208
+    ]
+  },
+  "config_redacted": "seeds=2-hosts-configured namespace=ecom03 users_set=users items_set=items auth=false durable_delete=true read_timeout_ms=100 write_timeout_ms=200 conn_queue=256 min_conns=64 commit_level=all"
+}

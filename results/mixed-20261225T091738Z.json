@@ -1,0 +1,1291 @@
+{
+  "schema": 1,
+  "run": {
+    "op": "mixed",
+    "mode": "open_loop",
+    "read_with_tags": true,
+    "concurrency": 0,
+    "duration_sec": 60,
+    "warmup_sec": 10,
+    "measured_sec": 60,
+    "start_utc": "2026-12-25T09:17:38Z",
+    "end_utc": "2026-12-25T09:18:48Z",
+    "seed": 1,
+    "git_commit": "777dd5d",
+    "go_version": "go1.26.0",
+    "gomaxprocs": 8,
+    "num_cpu": 8,
+    "nproc": 8
+  },
+  "dataset": {
+    "users": 10000000,
+    "active_users": 1000000,
+    "items": 2000000
+  },
+  "effective_client_policies": {
+    "batch_total_timeout_ms": 100,
+    "commit_level": "COMMIT_ALL",
+    "conn_queue_size": 256,
+    "durable_delete": true,
+    "limit_conns_to_queue": true,
+    "max_retries_read": 2,
+    "max_retries_write": 0,
+    "min_conns_per_node": 64,
+    "read_mode_ap": "ONE",
+    "read_replica": "SEQUENCE",
+    "read_total_timeout_ms": 100,
+    "record_ttl": "never_expire",
+    "write_total_timeout_ms": 200
+  },
+  "config_redacted": "seeds=2-hosts-configured namespace=ecom03 users_set=users items_set=items auth=false durable_delete=true read_timeout_ms=100 write_timeout_ms=200 conn_queue=256 min_conns=64 commit_level=all",
+  "throughput": {
+    "primary_metric": "mixed",
+    "calls": 1566000,
+    "ok": 1566000,
+    "timeout": 0,
+    "not_found": 0,
+    "other": 0,
+    "ok_ops_per_sec": 26100,
+    "calls_per_sec": 26100
+  },
+  "latency_us": [
+    {
+      "name": "add_view",
+      "count": 900004,
+      "ok": 900004,
+      "timeout": 0,
+      "not_found": 0,
+      "other": 0,
+      "p50_us": 446,
+      "p90_us": 637,
+      "p99_us": 878,
+      "p99_9_us": 1155,
+      "max_us": 4451
+    },
+    {
+      "name": "create_user",
+      "count": 3000,
+      "ok": 3000,
+      "timeout": 0,
+      "not_found": 0,
+      "other": 0,
+      "p50_us": 423,
+      "p90_us": 592,
+      "p99_us": 803,
+      "p99_9_us": 975,
+      "max_us": 1318
+    },
+    {
+      "name": "delete_user",
+      "count": 3000,
+      "ok": 3000,
+      "timeout": 0,
+      "not_found": 0,
+      "other": 0,
+      "p50_us": 389,
+      "p90_us": 559,
+      "p99_us": 787,
+      "p99_9_us": 1050,
+      "max_us": 1143
+    },
+    {
+      "name": "profile_total",
+      "count": 600005,
+      "ok": 600005,
+      "timeout": 0,
+      "not_found": 0,
+      "other": 0,
+      "p50_us": 974,
+      "p90_us": 1289,
+      "p99_us": 1685,
+      "p99_9_us": 2155,
+      "max_us": 3803
+    },
+    {
+      "name": "set_pref",
+      "count": 60000,
+      "ok": 60000,
+      "timeout": 0,
+      "not_found": 0,
+      "other": 0,
+      "p50_us": 471,
+      "p90_us": 657,
+      "p99_us": 870,
+      "p99_9_us": 1117,
+      "max_us": 2021
+    },
+    {
+      "name": "tags_batch",
+      "count": 600005,
+      "ok": 600005,
+      "timeout": 0,
+      "not_found": 0,
+      "other": 0,
+      "p50_us": 703,
+      "p90_us": 960,
+      "p99_us": 1308,
+      "p99_9_us": 1736,
+      "max_us": 3599
+    },
+    {
+      "name": "user_get",
+      "count": 599998,
+      "ok": 599998,
+      "timeout": 0,
+      "not_found": 0,
+      "other": 0,
+      "p50_us": 253,
+      "p90_us": 408,
+      "p99_us": 636,
+      "p99_9_us": 898,
+      "max_us": 2375
+    }
+  ],
+  "client_saturation": {
+    "process_cpu_seconds": 140.444634,
+    "cpu_utilization": 0.2925929875,
+    "cores": 8
+  },
+  "intervals": [
+    {
+      "at_sec": 5.000041077,
+      "length_sec": 5.000030744,
+      "phase": "warmup",
+      "calls": 130484,
+      "ops_per_sec": 26096.639536982817,
+      "p99_us": 1659,
+      "errors": 0
+    },
+    {
+      "at_sec": 10.0000105,
+      "length_sec": 4.9999693910000005,
+      "phase": "warmup",
+      "calls": 130502,
+      "ops_per_sec": 26100.559782406875,
+      "p99_us": 1951,
+      "errors": 0
+    },
+    {
+      "at_sec": 15.00020889,
+      "length_sec": 5.000198338,
+      "phase": "measure",
+      "calls": 130505,
+      "ops_per_sec": 26099.96467704118,
+      "p99_us": 1813,
+      "errors": 0
+    },
+    {
+      "at_sec": 20.000575525,
+      "length_sec": 5.000366527,
+      "phase": "measure",
+      "calls": 130499,
+      "ops_per_sec": 26097.88688396282,
+      "p99_us": 1737,
+      "errors": 0
+    },
+    {
+      "at_sec": 25.000222196,
+      "length_sec": 4.999646579,
+      "phase": "measure",
+      "calls": 130499,
+      "ops_per_sec": 26101.64497389366,
+      "p99_us": 1802,
+      "errors": 0
+    },
+    {
+      "at_sec": 30.000256802,
+      "length_sec": 5.000034477,
+      "phase": "measure",
+      "calls": 130499,
+      "ops_per_sec": 26099.620032680024,
+      "p99_us": 1756,
+      "errors": 0
+    },
+    {
+      "at_sec": 35.000267993,
+      "length_sec": 5.000011061,
+      "phase": "measure",
+      "calls": 130506,
+      "ops_per_sec": 26101.14225905309,
+      "p99_us": 1745,
+      "errors": 0
+    },
+    {
+      "at_sec": 40.000232765,
+      "length_sec": 4.99996468,
+      "phase": "measure",
+      "calls": 130490,
+      "ops_per_sec": 26098.184357574308,
+      "p99_us": 1755,
+      "errors": 0
+    },
+    {
+      "at_sec": 45.000248311,
+      "length_sec": 5.000015438,
+      "phase": "measure",
+      "calls": 130502,
+      "ops_per_sec": 26100.319412653782,
+      "p99_us": 1737,
+      "errors": 0
+    },
+    {
+      "at_sec": 50.000244246,
+      "length_sec": 4.999995868,
+      "phase": "measure",
+      "calls": 130502,
+      "ops_per_sec": 26100.42156938838,
+      "p99_us": 1747,
+      "errors": 0
+    },
+    {
+      "at_sec": 55.000210276,
+      "length_sec": 4.999965985,
+      "phase": "measure",
+      "calls": 130501,
+      "ops_per_sec": 26100.377560868546,
+      "p99_us": 1795,
+      "errors": 0
+    },
+    {
+      "at_sec": 60.000254983,
+      "length_sec": 5.000044602,
+      "phase": "measure",
+      "calls": 130503,
+      "ops_per_sec": 26100.367174284664,
+      "p99_us": 1721,
+      "errors": 0
+    },
+    {
+      "at_sec": 65.000209018,
+      "length_sec": 4.999953845,
+      "phase": "measure",
+      "calls": 130499,
+      "ops_per_sec": 26100.040929477815,
+      "p99_us": 1743,
+      "errors": 0
+    },
+    {
+      "at_sec": 70.000265629,
+      "length_sec": 5.000056466,
+      "phase": "measure",
+      "calls": 130503,
+      "ops_per_sec": 26100.305244032817,
+      "p99_us": 1743,
+      "errors": 0
+    }
+  ],
+  "verdict": {
+    "error_rate": 0,
+    "error_rate_threshold": 0.01,
+    "error_rate_exceeded": false,
+    "passed": true,
+    "reason": "every stream reached at least 95% of its target and 0 of 1566000 calls failed (0.00%)",
+    "rate_threshold": 0.95,
+    "rate_checks": [
+      {
+        "stream": "read",
+        "target_per_sec": 10000,
+        "achieved_ok_per_sec": 10000,
+        "fraction_of_target": 1,
+        "passed": true
+      },
+      {
+        "stream": "add_view",
+        "target_per_sec": 15000,
+        "achieved_ok_per_sec": 15000,
+        "fraction_of_target": 1,
+        "passed": true
+      },
+      {
+        "stream": "set_pref",
+        "target_per_sec": 1000,
+        "achieved_ok_per_sec": 1000,
+        "fraction_of_target": 1,
+        "passed": true
+      },
+      {
+        "stream": "create_user",
+        "target_per_sec": 50,
+        "achieved_ok_per_sec": 50,
+        "fraction_of_target": 1,
+        "passed": true
+      },
+      {
+        "stream": "delete_user",
+        "target_per_sec": 50,
+        "achieved_ok_per_sec": 50,
+        "fraction_of_target": 1,
+        "passed": true
+      }
+    ]
+  },
+  "open_loop": {
+    "max_inflight": 256,
+    "late_after_us": 1000,
+    "rate_threshold": 0.95,
+    "still_in_flight_after_drain": 0,
+    "saturated": false,
+    "dropped_slots_total": 0,
+    "late_slots_total": 49,
+    "streams": [
+      {
+        "name": "read",
+        "op": "read",
+        "target_per_sec": 10000,
+        "issued_per_sec": 10000,
+        "achieved_ok_per_sec": 10000,
+        "fraction_of_target": 1,
+        "scheduled_slots": 600000,
+        "issued": 600000,
+        "dropped_slots": 0,
+        "saturated": false,
+        "late_slots": 1,
+        "calls": 600000,
+        "ok": 600000,
+        "timeout": 0,
+        "not_found": 0,
+        "other": 0,
+        "error_rate": 0,
+        "latency_from_scheduled_start_us": {
+          "name": "from_scheduled_start",
+          "count": 600000,
+          "ok": 600000,
+          "timeout": 0,
+          "not_found": 0,
+          "other": 0,
+          "p50_us": 1005,
+          "p90_us": 1336,
+          "p99_us": 1758,
+          "p99_9_us": 2243,
+          "max_us": 3823
+        },
+        "service_time_us": {
+          "name": "service_time",
+          "count": 600000,
+          "ok": 600000,
+          "timeout": 0,
+          "not_found": 0,
+          "other": 0,
+          "p50_us": 977,
+          "p90_us": 1298,
+          "p99_us": 1703,
+          "p99_9_us": 2175,
+          "max_us": 3813
+        },
+        "issue_delay_us": {
+          "name": "issue_delay",
+          "count": 600000,
+          "ok": 600000,
+          "timeout": 0,
+          "not_found": 0,
+          "other": 0,
+          "p50_us": 16,
+          "p90_us": 63,
+          "p99_us": 186,
+          "p99_9_us": 357,
+          "max_us": 1097
+        },
+        "intervals": [
+          {
+            "at_sec": 5.000041077,
+            "length_sec": 5.000030744,
+            "phase": "warmup",
+            "calls": 49990,
+            "ops_per_sec": 9997.9385246756,
+            "p99_us": 1659,
+            "errors": 0
+          },
+          {
+            "at_sec": 10.0000105,
+            "length_sec": 4.9999693910000005,
+            "phase": "warmup",
+            "calls": 50001,
+            "ops_per_sec": 10000.261219599133,
+            "p99_us": 1951,
+            "errors": 0
+          },
+          {
+            "at_sec": 15.00020889,
+            "length_sec": 5.000198338,
+            "phase": "measure",
+            "calls": 50001,
+            "ops_per_sec": 9999.803331801357,
+            "p99_us": 1813,
+            "errors": 0
+          },
+          {
+            "at_sec": 20.000575525,
+            "length_sec": 5.000366527,
+            "phase": "measure",
+            "calls": 49998,
+            "ops_per_sec": 9998.86702905289,
+            "p99_us": 1737,
+            "errors": 0
+          },
+          {
+            "at_sec": 25.000222196,
+            "length_sec": 4.999646579,
+            "phase": "measure",
+            "calls": 50001,
+            "ops_per_sec": 10000.906906103932,
+            "p99_us": 1802,
+            "errors": 0
+          },
+          {
+            "at_sec": 30.000256802,
+            "length_sec": 5.000034477,
+            "phase": "measure",
+            "calls": 50000,
+            "ops_per_sec": 9999.931046475462,
+            "p99_us": 1756,
+            "errors": 0
+          },
+          {
+            "at_sec": 35.000267993,
+            "length_sec": 5.000011061,
+            "phase": "measure",
+            "calls": 50003,
+            "ops_per_sec": 10000.57787672162,
+            "p99_us": 1745,
+            "errors": 0
+          },
+          {
+            "at_sec": 40.000232765,
+            "length_sec": 4.99996468,
+            "phase": "measure",
+            "calls": 49994,
+            "ops_per_sec": 9998.870632022144,
+            "p99_us": 1755,
+            "errors": 0
+          },
+          {
+            "at_sec": 45.000248311,
+            "length_sec": 5.000015438,
+            "phase": "measure",
+            "calls": 50003,
+            "ops_per_sec": 10000.569122242778,
+            "p99_us": 1737,
+            "errors": 0
+          },
+          {
+            "at_sec": 50.000244246,
+            "length_sec": 4.999995868,
+            "phase": "measure",
+            "calls": 50002,
+            "ops_per_sec": 10000.40826433739,
+            "p99_us": 1747,
+            "errors": 0
+          },
+          {
+            "at_sec": 55.000210276,
+            "length_sec": 4.999965985,
+            "phase": "measure",
+            "calls": 50000,
+            "ops_per_sec": 10000.068030462811,
+            "p99_us": 1795,
+            "errors": 0
+          },
+          {
+            "at_sec": 60.000254983,
+            "length_sec": 5.000044602,
+            "phase": "measure",
+            "calls": 50000,
+            "ops_per_sec": 9999.910796795728,
+            "p99_us": 1721,
+            "errors": 0
+          },
+          {
+            "at_sec": 65.000209018,
+            "length_sec": 4.999953845,
+            "phase": "measure",
+            "calls": 50000,
+            "ops_per_sec": 10000.09231085212,
+            "p99_us": 1743,
+            "errors": 0
+          },
+          {
+            "at_sec": 70.000265629,
+            "length_sec": 5.000056466,
+            "phase": "measure",
+            "calls": 50002,
+            "ops_per_sec": 10000.28706475812,
+            "p99_us": 1743,
+            "errors": 0
+          }
+        ]
+      },
+      {
+        "name": "add_view",
+        "op": "add_view",
+        "target_per_sec": 15000,
+        "issued_per_sec": 15000,
+        "achieved_ok_per_sec": 15000,
+        "fraction_of_target": 1,
+        "scheduled_slots": 900000,
+        "issued": 900000,
+        "dropped_slots": 0,
+        "saturated": false,
+        "late_slots": 48,
+        "calls": 900000,
+        "ok": 900000,
+        "timeout": 0,
+        "not_found": 0,
+        "other": 0,
+        "error_rate": 0,
+        "latency_from_scheduled_start_us": {
+          "name": "from_scheduled_start",
+          "count": 900000,
+          "ok": 900000,
+          "timeout": 0,
+          "not_found": 0,
+          "other": 0,
+          "p50_us": 477,
+          "p90_us": 685,
+          "p99_us": 955,
+          "p99_9_us": 1345,
+          "max_us": 5435
+        },
+        "service_time_us": {
+          "name": "service_time",
+          "count": 900000,
+          "ok": 900000,
+          "timeout": 0,
+          "not_found": 0,
+          "other": 0,
+          "p50_us": 451,
+          "p90_us": 647,
+          "p99_us": 897,
+          "p99_9_us": 1219,
+          "max_us": 4455
+        },
+        "issue_delay_us": {
+          "name": "issue_delay",
+          "count": 900000,
+          "ok": 900000,
+          "timeout": 0,
+          "not_found": 0,
+          "other": 0,
+          "p50_us": 15,
+          "p90_us": 64,
+          "p99_us": 185,
+          "p99_9_us": 369,
+          "max_us": 4067
+        },
+        "intervals": [
+          {
+            "at_sec": 5.000041077,
+            "length_sec": 5.000030744,
+            "phase": "warmup",
+            "calls": 74994,
+            "ops_per_sec": 14998.707775945628,
+            "p99_us": 911,
+            "errors": 0
+          },
+          {
+            "at_sec": 10.0000105,
+            "length_sec": 4.9999693910000005,
+            "phase": "warmup",
+            "calls": 75001,
+            "ops_per_sec": 15000.291828786516,
+            "p99_us": 1038,
+            "errors": 0
+          },
+          {
+            "at_sec": 15.00020889,
+            "length_sec": 5.000198338,
+            "phase": "measure",
+            "calls": 75003,
+            "ops_per_sec": 15000.004985802227,
+            "p99_us": 991,
+            "errors": 0
+          },
+          {
+            "at_sec": 20.000575525,
+            "length_sec": 5.000366527,
+            "phase": "measure",
+            "calls": 75000,
+            "ops_per_sec": 14998.900499599318,
+            "p99_us": 958,
+            "errors": 0
+          },
+          {
+            "at_sec": 25.000222196,
+            "length_sec": 4.999646579,
+            "phase": "measure",
+            "calls": 75000,
+            "ops_per_sec": 15001.060337949139,
+            "p99_us": 973,
+            "errors": 0
+          },
+          {
+            "at_sec": 30.000256802,
+            "length_sec": 5.000034477,
+            "phase": "measure",
+            "calls": 74999,
+            "ops_per_sec": 14999.696571092265,
+            "p99_us": 962,
+            "errors": 0
+          },
+          {
+            "at_sec": 35.000267993,
+            "length_sec": 5.000011061,
+            "phase": "measure",
+            "calls": 75002,
+            "ops_per_sec": 15000.366816188529,
+            "p99_us": 942,
+            "errors": 0
+          },
+          {
+            "at_sec": 40.000232765,
+            "length_sec": 4.99996468,
+            "phase": "measure",
+            "calls": 74996,
+            "ops_per_sec": 14999.305955097268,
+            "p99_us": 952,
+            "errors": 0
+          },
+          {
+            "at_sec": 45.000248311,
+            "length_sec": 5.000015438,
+            "phase": "measure",
+            "calls": 75000,
+            "ops_per_sec": 14999.953686142999,
+            "p99_us": 948,
+            "errors": 0
+          },
+          {
+            "at_sec": 50.000244246,
+            "length_sec": 4.999995868,
+            "phase": "measure",
+            "calls": 75000,
+            "ops_per_sec": 15000.012396010245,
+            "p99_us": 944,
+            "errors": 0
+          },
+          {
+            "at_sec": 55.000210276,
+            "length_sec": 4.999965985,
+            "phase": "measure",
+            "calls": 75001,
+            "ops_per_sec": 15000.302047054825,
+            "p99_us": 967,
+            "errors": 0
+          },
+          {
+            "at_sec": 60.000254983,
+            "length_sec": 5.000044602,
+            "phase": "measure",
+            "calls": 75003,
+            "ops_per_sec": 15000.4661898414,
+            "p99_us": 942,
+            "errors": 0
+          },
+          {
+            "at_sec": 65.000209018,
+            "length_sec": 4.999953845,
+            "phase": "measure",
+            "calls": 74999,
+            "ops_per_sec": 14999.938464431963,
+            "p99_us": 942,
+            "errors": 0
+          },
+          {
+            "at_sec": 70.000265629,
+            "length_sec": 5.000056466,
+            "phase": "measure",
+            "calls": 75001,
+            "ops_per_sec": 15000.03060165441,
+            "p99_us": 935,
+            "errors": 0
+          }
+        ]
+      },
+      {
+        "name": "set_pref",
+        "op": "set_pref",
+        "target_per_sec": 1000,
+        "issued_per_sec": 1000,
+        "achieved_ok_per_sec": 1000,
+        "fraction_of_target": 1,
+        "scheduled_slots": 60000,
+        "issued": 60000,
+        "dropped_slots": 0,
+        "saturated": false,
+        "late_slots": 0,
+        "calls": 60000,
+        "ok": 60000,
+        "timeout": 0,
+        "not_found": 0,
+        "other": 0,
+        "error_rate": 0,
+        "latency_from_scheduled_start_us": {
+          "name": "from_scheduled_start",
+          "count": 60000,
+          "ok": 60000,
+          "timeout": 0,
+          "not_found": 0,
+          "other": 0,
+          "p50_us": 512,
+          "p90_us": 721,
+          "p99_us": 978,
+          "p99_9_us": 1272,
+          "max_us": 2065
+        },
+        "service_time_us": {
+          "name": "service_time",
+          "count": 60000,
+          "ok": 60000,
+          "timeout": 0,
+          "not_found": 0,
+          "other": 0,
+          "p50_us": 476,
+          "p90_us": 672,
+          "p99_us": 909,
+          "p99_9_us": 1170,
+          "max_us": 2022
+        },
+        "issue_delay_us": {
+          "name": "issue_delay",
+          "count": 60000,
+          "ok": 60000,
+          "timeout": 0,
+          "not_found": 0,
+          "other": 0,
+          "p50_us": 25,
+          "p90_us": 77,
+          "p99_us": 209,
+          "p99_9_us": 403,
+          "max_us": 828
+        },
+        "intervals": [
+          {
+            "at_sec": 5.000041077,
+            "length_sec": 5.000030744,
+            "phase": "warmup",
+            "calls": 5000,
+            "ops_per_sec": 999.9938512378075,
+            "p99_us": 965,
+            "errors": 0
+          },
+          {
+            "at_sec": 10.0000105,
+            "length_sec": 4.9999693910000005,
+            "phase": "warmup",
+            "calls": 5000,
+            "ops_per_sec": 1000.0061218374766,
+            "p99_us": 1042,
+            "errors": 0
+          },
+          {
+            "at_sec": 15.00020889,
+            "length_sec": 5.000198338,
+            "phase": "measure",
+            "calls": 5000,
+            "ops_per_sec": 999.9603339734562,
+            "p99_us": 990,
+            "errors": 0
+          },
+          {
+            "at_sec": 20.000575525,
+            "length_sec": 5.000366527,
+            "phase": "measure",
+            "calls": 5001,
+            "ops_per_sec": 1000.1266853132825,
+            "p99_us": 996,
+            "errors": 0
+          },
+          {
+            "at_sec": 25.000222196,
+            "length_sec": 4.999646579,
+            "phase": "measure",
+            "calls": 4999,
+            "ops_per_sec": 999.87067505877,
+            "p99_us": 1011,
+            "errors": 0
+          },
+          {
+            "at_sec": 30.000256802,
+            "length_sec": 5.000034477,
+            "phase": "measure",
+            "calls": 5000,
+            "ops_per_sec": 999.9931046475463,
+            "p99_us": 979,
+            "errors": 0
+          },
+          {
+            "at_sec": 35.000267993,
+            "length_sec": 5.000011061,
+            "phase": "measure",
+            "calls": 5000,
+            "ops_per_sec": 999.9977878048937,
+            "p99_us": 982,
+            "errors": 0
+          },
+          {
+            "at_sec": 40.000232765,
+            "length_sec": 4.99996468,
+            "phase": "measure",
+            "calls": 5000,
+            "ops_per_sec": 1000.0070640499005,
+            "p99_us": 953,
+            "errors": 0
+          },
+          {
+            "at_sec": 45.000248311,
+            "length_sec": 5.000015438,
+            "phase": "measure",
+            "calls": 5000,
+            "ops_per_sec": 999.9969124095333,
+            "p99_us": 969,
+            "errors": 0
+          },
+          {
+            "at_sec": 50.000244246,
+            "length_sec": 4.999995868,
+            "phase": "measure",
+            "calls": 5000,
+            "ops_per_sec": 1000.000826400683,
+            "p99_us": 961,
+            "errors": 0
+          },
+          {
+            "at_sec": 55.000210276,
+            "length_sec": 4.999965985,
+            "phase": "measure",
+            "calls": 5000,
+            "ops_per_sec": 1000.0068030462811,
+            "p99_us": 994,
+            "errors": 0
+          },
+          {
+            "at_sec": 60.000254983,
+            "length_sec": 5.000044602,
+            "phase": "measure",
+            "calls": 5000,
+            "ops_per_sec": 999.9910796795729,
+            "p99_us": 968,
+            "errors": 0
+          },
+          {
+            "at_sec": 65.000209018,
+            "length_sec": 4.999953845,
+            "phase": "measure",
+            "calls": 5000,
+            "ops_per_sec": 1000.009231085212,
+            "p99_us": 968,
+            "errors": 0
+          },
+          {
+            "at_sec": 70.000265629,
+            "length_sec": 5.000056466,
+            "phase": "measure",
+            "calls": 5000,
+            "ops_per_sec": 999.9887069275348,
+            "p99_us": 949,
+            "errors": 0
+          }
+        ]
+      },
+      {
+        "name": "create_user",
+        "op": "create_user",
+        "target_per_sec": 50,
+        "issued_per_sec": 50,
+        "achieved_ok_per_sec": 50,
+        "fraction_of_target": 1,
+        "scheduled_slots": 3000,
+        "issued": 3000,
+        "dropped_slots": 0,
+        "saturated": false,
+        "late_slots": 0,
+        "calls": 3000,
+        "ok": 3000,
+        "timeout": 0,
+        "not_found": 0,
+        "other": 0,
+        "error_rate": 0,
+        "latency_from_scheduled_start_us": {
+          "name": "from_scheduled_start",
+          "count": 3000,
+          "ok": 3000,
+          "timeout": 0,
+          "not_found": 0,
+          "other": 0,
+          "p50_us": 507,
+          "p90_us": 722,
+          "p99_us": 1037,
+          "p99_9_us": 1361,
+          "max_us": 1390
+        },
+        "service_time_us": {
+          "name": "service_time",
+          "count": 3000,
+          "ok": 3000,
+          "timeout": 0,
+          "not_found": 0,
+          "other": 0,
+          "p50_us": 464,
+          "p90_us": 658,
+          "p99_us": 965,
+          "p99_9_us": 1306,
+          "max_us": 1374
+        },
+        "issue_delay_us": {
+          "name": "issue_delay",
+          "count": 3000,
+          "ok": 3000,
+          "timeout": 0,
+          "not_found": 0,
+          "other": 0,
+          "p50_us": 30,
+          "p90_us": 85,
+          "p99_us": 222,
+          "p99_9_us": 422,
+          "max_us": 567
+        },
+        "intervals": [
+          {
+            "at_sec": 5.000041077,
+            "length_sec": 5.000030744,
+            "phase": "warmup",
+            "calls": 250,
+            "ops_per_sec": 49.99969256189038,
+            "p99_us": 913,
+            "errors": 0
+          },
+          {
+            "at_sec": 10.0000105,
+            "length_sec": 4.9999693910000005,
+            "phase": "warmup",
+            "calls": 250,
+            "ops_per_sec": 50.00030609187383,
+            "p99_us": 1044,
+            "errors": 0
+          },
+          {
+            "at_sec": 15.00020889,
+            "length_sec": 5.000198338,
+            "phase": "measure",
+            "calls": 250,
+            "ops_per_sec": 49.99801669867281,
+            "p99_us": 927,
+            "errors": 0
+          },
+          {
+            "at_sec": 20.000575525,
+            "length_sec": 5.000366527,
+            "phase": "measure",
+            "calls": 250,
+            "ops_per_sec": 49.996334998664395,
+            "p99_us": 861,
+            "errors": 0
+          },
+          {
+            "at_sec": 25.000222196,
+            "length_sec": 4.999646579,
+            "phase": "measure",
+            "calls": 250,
+            "ops_per_sec": 50.00353445983046,
+            "p99_us": 1177,
+            "errors": 0
+          },
+          {
+            "at_sec": 30.000256802,
+            "length_sec": 5.000034477,
+            "phase": "measure",
+            "calls": 250,
+            "ops_per_sec": 49.999655232377314,
+            "p99_us": 1277,
+            "errors": 0
+          },
+          {
+            "at_sec": 35.000267993,
+            "length_sec": 5.000011061,
+            "phase": "measure",
+            "calls": 250,
+            "ops_per_sec": 49.99988939024469,
+            "p99_us": 1031,
+            "errors": 0
+          },
+          {
+            "at_sec": 40.000232765,
+            "length_sec": 4.99996468,
+            "phase": "measure",
+            "calls": 250,
+            "ops_per_sec": 50.00035320249503,
+            "p99_us": 1227,
+            "errors": 0
+          },
+          {
+            "at_sec": 45.000248311,
+            "length_sec": 5.000015438,
+            "phase": "measure",
+            "calls": 250,
+            "ops_per_sec": 49.99984562047666,
+            "p99_us": 1042,
+            "errors": 0
+          },
+          {
+            "at_sec": 50.000244246,
+            "length_sec": 4.999995868,
+            "phase": "measure",
+            "calls": 250,
+            "ops_per_sec": 50.00004132003414,
+            "p99_us": 1012,
+            "errors": 0
+          },
+          {
+            "at_sec": 55.000210276,
+            "length_sec": 4.999965985,
+            "phase": "measure",
+            "calls": 250,
+            "ops_per_sec": 50.00034015231405,
+            "p99_us": 1032,
+            "errors": 0
+          },
+          {
+            "at_sec": 60.000254983,
+            "length_sec": 5.000044602,
+            "phase": "measure",
+            "calls": 250,
+            "ops_per_sec": 49.99955398397864,
+            "p99_us": 1049,
+            "errors": 0
+          },
+          {
+            "at_sec": 65.000209018,
+            "length_sec": 4.999953845,
+            "phase": "measure",
+            "calls": 250,
+            "ops_per_sec": 50.0004615542606,
+            "p99_us": 918,
+            "errors": 0
+          },
+          {
+            "at_sec": 70.000265629,
+            "length_sec": 5.000056466,
+            "phase": "measure",
+            "calls": 250,
+            "ops_per_sec": 49.99943534637674,
+            "p99_us": 1025,
+            "errors": 0
+          }
+        ]
+      },
+      {
+        "name": "delete_user",
+        "op": "delete_user",
+        "target_per_sec": 50,
+        "issued_per_sec": 50,
+        "achieved_ok_per_sec": 50,
+        "fraction_of_target": 1,
+        "scheduled_slots": 3000,
+        "issued": 3000,
+        "dropped_slots": 0,
+        "saturated": false,
+        "late_slots": 0,
+        "calls": 3000,
+        "ok": 3000,
+        "timeout": 0,
+        "not_found": 0,
+        "other": 0,
+        "error_rate": 0,
+        "latency_from_scheduled_start_us": {
+          "name": "from_scheduled_start",
+          "count": 3000,
+          "ok": 3000,
+          "timeout": 0,
+          "not_found": 0,
+          "other": 0,
+          "p50_us": 434,
+          "p90_us": 629,
+          "p99_us": 914,
+          "p99_9_us": 1300,
+          "max_us": 1647
+        },
+        "service_time_us": {
+          "name": "service_time",
+          "count": 3000,
+          "ok": 3000,
+          "timeout": 0,
+          "not_found": 0,
+          "other": 0,
+          "p50_us": 393,
+          "p90_us": 573,
+          "p99_us": 842,
+          "p99_9_us": 1145,
+          "max_us": 1424
+        },
+        "issue_delay_us": {
+          "name": "issue_delay",
+          "count": 3000,
+          "ok": 3000,
+          "timeout": 0,
+          "not_found": 0,
+          "other": 0,
+          "p50_us": 32,
+          "p90_us": 87,
+          "p99_us": 208,
+          "p99_9_us": 364,
+          "max_us": 402
+        },
+        "intervals": [
+          {
+            "at_sec": 5.000041077,
+            "length_sec": 5.000030744,
+            "phase": "warmup",
+            "calls": 250,
+            "ops_per_sec": 49.99969256189038,
+            "p99_us": 777,
+            "errors": 0
+          },
+          {
+            "at_sec": 10.0000105,
+            "length_sec": 4.9999693910000005,
+            "phase": "warmup",
+            "calls": 250,
+            "ops_per_sec": 50.00030609187383,
+            "p99_us": 836,
+            "errors": 0
+          },
+          {
+            "at_sec": 15.00020889,
+            "length_sec": 5.000198338,
+            "phase": "measure",
+            "calls": 251,
+            "ops_per_sec": 50.1980087654675,
+            "p99_us": 1004,
+            "errors": 0
+          },
+          {
+            "at_sec": 20.000575525,
+            "length_sec": 5.000366527,
+            "phase": "measure",
+            "calls": 250,
+            "ops_per_sec": 49.996334998664395,
+            "p99_us": 875,
+            "errors": 0
+          },
+          {
+            "at_sec": 25.000222196,
+            "length_sec": 4.999646579,
+            "phase": "measure",
+            "calls": 249,
+            "ops_per_sec": 49.803520321991144,
+            "p99_us": 952,
+            "errors": 0
+          },
+          {
+            "at_sec": 30.000256802,
+            "length_sec": 5.000034477,
+            "phase": "measure",
+            "calls": 250,
+            "ops_per_sec": 49.999655232377314,
+            "p99_us": 954,
+            "errors": 0
+          },
+          {
+            "at_sec": 35.000267993,
+            "length_sec": 5.000011061,
+            "phase": "measure",
+            "calls": 251,
+            "ops_per_sec": 50.19988894780567,
+            "p99_us": 811,
+            "errors": 0
+          },
+          {
+            "at_sec": 40.000232765,
+            "length_sec": 4.99996468,
+            "phase": "measure",
+            "calls": 250,
+            "ops_per_sec": 50.00035320249503,
+            "p99_us": 896,
+            "errors": 0
+          },
+          {
+            "at_sec": 45.000248311,
+            "length_sec": 5.000015438,
+            "phase": "measure",
+            "calls": 249,
+            "ops_per_sec": 49.79984623799476,
+            "p99_us": 1067,
+            "errors": 0
+          },
+          {
+            "at_sec": 50.000244246,
+            "length_sec": 4.999995868,
+            "phase": "measure",
+            "calls": 250,
+            "ops_per_sec": 50.00004132003414,
+            "p99_us": 912,
+            "errors": 0
+          },
+          {
+            "at_sec": 55.000210276,
+            "length_sec": 4.999965985,
+            "phase": "measure",
+            "calls": 250,
+            "ops_per_sec": 50.00034015231405,
+            "p99_us": 863,
+            "errors": 0
+          },
+          {
+            "at_sec": 60.000254983,
+            "length_sec": 5.000044602,
+            "phase": "measure",
+            "calls": 250,
+            "ops_per_sec": 49.99955398397864,
+            "p99_us": 861,
+            "errors": 0
+          },
+          {
+            "at_sec": 65.000209018,
+            "length_sec": 4.999953845,
+            "phase": "measure",
+            "calls": 250,
+            "ops_per_sec": 50.0004615542606,
+            "p99_us": 1054,
+            "errors": 0
+          },
+          {
+            "at_sec": 70.000265629,
+            "length_sec": 5.000056466,
+            "phase": "measure",
+            "calls": 250,
+            "ops_per_sec": 49.99943534637674,
+            "p99_us": 904,
+            "errors": 0
+          }
+        ]
+      }
+    ]
+  },
+  "host_cpu": {
+    "source": "/proc/stat",
+    "user_pct": 21.604403224408426,
+    "nice_pct": 0,
+    "system_pct": 6.36430614544509,
+    "idle_pct": 68.81121608737106,
+    "iowait_pct": 0.002166941145878478,
+    "irq_pct": 0,
+    "softirq_pct": 3.2157406604836614,
+    "steal_pct": 0.002166941145878478,
+    "context_switches_per_sec": 153217.64583072925,
+    "interrupts_per_sec": 106282.44031277628,
+    "loadavg_at_end": [
+      2.76,
+      2.28,
+      1.18
+    ],
+    "cpu_model": "Intel(R) Xeon(R) Platinum 8488C"
+  },
+  "notes": [
+    "open loop: requests are issued on a fixed schedule (slot i of a stream with rate R is due at start + i/R) and a slow request never delays the next one; open_loop.streams[].latency_from_scheduled_start_us is measured from the SCHEDULED start, so queueing counts (no coordinated omission)",
+    "service_time_us starts when the request was actually issued and issue_delay_us is the difference, the load generator's own lateness; a slot is late if issued more than late_after_us after its schedule and dropped if max_inflight requests were already in flight (it then counts as not served)",
+    "latency_us holds the decorators' per-step service times; the top-level intervals add up all streams (total completions per second, the worst stream's p99), the per-stream intervals are under open_loop",
+    "the load generator runs on the machine it measures from: see client_saturation (this process) and host_cpu (the whole machine, including steal)",
+    "the latency of every call is recorded, including failed ones",
+    "create_user: 3500 users were created (at most 5375 allowed) with preferences of the standard size and no views, and deleted again afterwards (3500 deletes)",
+    "delete_user: 5375 users were created beforehand (setup, outside the measured window, preferences of the standard size, no views); the run took 3500 of them and deleted them with the configured delete (durable_delete=true); the other 1875 were deleted afterwards"
+  ]
+}
