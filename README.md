@@ -10,7 +10,7 @@ Status: steps 1 to 7 and 9, and `recsvc demo`, are done and verified on the clus
 service, synthetic data, tests, `recsvc check`, metrics, the 13-step demo). `load`, `bench`,
 `verify`, `inspect` and `stats` have been run on the cluster with 10,000-user / 2,000-item data sets
 (`docs/load-and-bench-output.txt`, `docs/size-calibration-output.txt`); the 1,000,000-user / 200,000-item load has been run and
-verified (`docs/load-1m-output.txt`); the four benchmarks at that scale have been run too (`docs/bench-1m-output.txt`). Record sizes are calibrated: about
+verified (`docs/load-1m-output.txt`); the four benchmarks at that scale have been run too (`docs/bench-1m-output.txt`). The 10,000,000-user data set has been loaded and the single operations and the peak mix run on it (`docs/10m-session-output.txt`); the 1.5 x mixed run at that size is outstanding. Record sizes are calibrated: about
 2.24 KB per inactive user and about 2.5 KB at 20 views.
 `docs/runbook.md` has the run order.
 

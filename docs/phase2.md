@@ -15,8 +15,12 @@ Limits: single 60 s runs, 100,000 active users, no repetition, no 10M-user data 
 `docs/mixed-1.5x-runs.md`: read p99 3.13 / 3.48 / 3.33 ms, a stall interval in each run, 99 dropped slots in run C. Dropped slots now set
 `open_loop.saturated` and print a WARNING (the pass/fail rule is unchanged). No GC or scheduler statistics (decided).
 
-## The 10M-user session
-Commands in `docs/runbook.md` section 8.
+## The 10M-user session (run on the cluster; the 1.5 x mixed run is missing)
+Commands in `docs/runbook.md` section 8; results in `docs/10m-session-output.txt` and the log: load 2 min 12 s, 0 errors, 2,259.6 bytes per
+user, 22.95 GB per node; the six single operations 4% to 13% slower at p99 than at 1M, 0 errors; the peak mix (read 10,000, `add_view` 15,000,
+`set_pref` 1,000, creates and deletes 50 per second): all at 100%, read p99 1.76 ms (the same as at 1M), writes under 1.1 ms. The 1.5 x run at
+10M did not produce a result; whether it ran or was interrupted is not known (check `recsvc stats`: users must be exactly 10,000,000).
+Tombstones were not removed after 21.6 hours.
 
 ## Suggested next experiments (not run)
 0. DONE (third 1.5 x run, `docs/mixed-1.5x-rerun-output.txt`): without the create and delete streams the read p99 is 3.33 ms,

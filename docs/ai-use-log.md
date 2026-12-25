@@ -441,3 +441,32 @@ Raw output: `docs/mixed-1.5x-rerun-output.txt` (the result file `mixed-20261224T
 - **Not added, by decision:** Go garbage-collection and scheduler statistics. The cause of the stalls at 1.5 x stays undetermined; the dashboards of the server for the intervals in `docs/mixed-1.5x-runs.md` are the remaining source.
 - **Single table:** `docs/mixed-1.5x-runs.md` (three runs A, B, C, with the data set, the UTC run and window times, the streams, the latencies, the late and dropped slots and the stall intervals). Run C's figures come from the console output because its result file was not yet copied back.
 - **10M session:** `docs/runbook.md` section 8. The sizes there (about 23 GB per node, about 2,260 bytes per user on average) are arithmetic from the measured per-record sizes, not measurements; the cost per view grows a little with the item count (5-byte item IDs).
+
+## The 10,000,000-user session (observed on cluster, binary 777dd5d, 2026-12-25)
+
+Reconstructed output: `docs/10m-session-output.txt`. **The capture was out of order and the 1.5 x mixed run is missing** (see the end of this entry). The result files of the session were not yet in `results/`.
+
+**Tombstones are NOT removed within about a day (observed):** 637,458 per node at the start of the session, the same number as 21.6 hours earlier. The server setting that governs their removal was not read. At the assumed 100,000 deletes a day that means 4.8 MB a day of tombstones accumulating unless the server removes them later.
+
+**The load (observed):** 10,000,000 users and 2,000,000 items in 2 min 12 s, 90,758 writes/s, **0 errors**, 12,492,732 views (12.49 per active user). On each node 10,000,000 and 2,000,000 objects (the sum over the nodes is twice the records written, as before), no tombstones (the truncate removed the old ones). **Bytes per record: users 2,259.6 on average (predicted 2,260), items 176.0**; the 1,000,000 active users average 2,435.9 bytes (predicted 2,435), the others exactly 2,240. Per node 22.60 GB for the users plus 0.35 GB for the items, **22.95 GB** (predicted about 23.0). `verify`: 0 violations.
+
+**Closed loop (concurrency 16) at 10M against 1M, same operations (observed):**
+
+| | ok/s 10M (1M) | p50 us | p99 us | p99.9 us |
+|---|---|---|---|---|
+| read, with tags | 14,872 (15,830, -6%) | 1,048 (982, +7%) | 1,673 (1,610, +4%) | 1,999 (1,887) |
+| read, no tags | 54,172 (62,698, -14%) | 269 (229, +17%) | 601 (580, +4%) | 820 (806) |
+| `add_view` | 36,832 (42,023, -12%) | 407 (355, +15%) | 859 (758, +13%) | 1,165 (971) |
+| `set_pref` | 34,930 (38,318, -9%) | 431 (391, +10%) | 882 (812, +9%) | 1,112 (1,021) |
+| `create_user` (c8) | 17,681 (18,049) | 399 (395) | 879 (828) | 1,068 (1,004) |
+| `delete_user` (c8) | 19,506 (19,224) | 380 (389) | 857 (843) | 1,042 (1,028) |
+
+Ten times the data costs little: the p99 grows 4% to 13%, the throughput (which follows the concurrency) falls 6% to 14%; inside the tag read the tag batch hardly changes (p99 1,281 against 1,272) and the user get p50 rises 23% (294 against 239). 0 errors in all six. The read still slides over the run, as before (no-tags: 59,957 in the warmup, 55,454 in the first measured interval, 52,393 in the last, p99 536 to 624 us), and the tag read drops from 16,171 to a steady 14.8 to 15.0 thousand; `add_view` now RAMPS UP over the run (34,788 to 37,944). Causes not determined.
+
+**Tombstones again exactly one per durable delete (observed):** 211,721 (cleanup of `create_user`) + 400,000 (`delete_user` run and its cleanup) = 611,721, the observed count. Net of tombstones the users average 2,261.2 bytes after the write runs (2,259.6 after the load): the records themselves grew by 16 bytes per active user (about 1.1 more views each).
+
+**Mixed 1 x with 50/s creates and deletes at 10M (observed):** all five streams 100.0% of target, 0 dropped, 0 errors, 49 late slots. **The read stream p99 is 1,758 us, the same as at 1M (1,757)**; p50 1,005, p99.9 2,243; the tag batch p99 1,308 us and the user get 636 us. `add_view` p99 955 us (868 at 1M, +10%), `set_pref` 978 (883, +11%), `create_user` 1,037, `delete_user` 914. So at the customer's data set size the peak mix meets p99 < 3 ms with a margin of 1.7 times for the read, which is the whole profile (two calls), and under 1.1 ms for every write. Client 29% busy, 68.8% idle, steal 0.0%. 48 of the 49 late slots are `add_view` slots in the FIRST 5 seconds of the measured window and none later: a start-of-window effect or a coincidence, not determined.
+
+**The 1.5 x mixed run is missing (NOT known whether it ran):** the capture shows its header and "setup: creating 7563 users for delete_user" and nothing after, and ends with a ^C. If it was interrupted, the process was killed without its cleanup: the 7,563 pool users (and any created users) would still be in the cluster. Check: `recsvc stats` must show exactly 10,000,000 users objects (more means leftover users); and whether a `mixed-20261225T0919...` file exists on the client.
+
+**Limits:** single runs; the data may be largely cached (1M active users are about 2.4 GB, the 2M items 0.35 GB); evenly spaced arrivals; the 1.5 x result at 10M does not exist yet.

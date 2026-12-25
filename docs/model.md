@@ -103,6 +103,10 @@ The 900,000 inactive users are exactly 2,240 bytes, so the 100,000 active users 
 views each): a view costs 15.1 bytes with 200,000 items against 13.1 with 2,000, because item IDs from 65,536 up
 take 5 bytes instead of 3. A user with 20 views is therefore about **2.54 KB** at this catalog size (derived).
 
+### Measured at 10,000,000 users and 2,000,000 items (observed on the cluster)
+`docs/10m-session-output.txt`: users average **2,259.6 bytes** (predicted 2,260), the 1,000,000 active users **2,435.9**, the others 2,240,
+items **176.0**, **22.95 GB per node** (predicted 23.0), 0 errors in the load (2 min 12 s, 90.8K writes/s).
+
 ### Data volume (arithmetic from the measured sizes)
 With RF 2 on 2 nodes each node holds a copy of everything. The 1,000,000-user load: 900,000 inactive x 2,240 +
 100,000 active x 2,408 + 200,000 items x 176 = about **2.29 GB per node**. The full 10M-user data set (9M
