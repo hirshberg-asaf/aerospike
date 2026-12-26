@@ -482,3 +482,23 @@ Table: `docs/mixed-1.5x-runs.md` (second table); the second run's console output
 - **Retention INFO at last non-zero (observed):** `verify` found one of 5,000 sampled users holding a stored view of 168 h 12 min, 12 minutes past 7 days; expected (retention is enforced on write and read, and this user was not written to since the load an hour and a half earlier); `GetUser` filters it.
 - **Size after all the write runs (observed):** users 2,265.05 bytes on average net of tombstones, the active users about 2,490 bytes (about 16 views each; 2,435.9 right after the load).
 - **Tombstones, the question left open:** the load's truncate cleared them, so the day-long question of whether the server removes them cannot be read from this session; the first tombstones of today were created at 09:17:08Z. Run `recsvc stats` again tomorrow after 09:20Z: if 646,222 (or more) are still there, they were not removed within 24 hours.
+
+## Delivering the binary: the identifier check and the decision (2026-12-26)
+
+**Request:** commit the last binary so the recipient does not have to recompile, update the docs, and first check that no IP address, host name, machine id or personal identification is in the source. This reverses the earlier rule "do not commit binaries; `dist/` stays untracked", at the user's explicit request; `dist/` itself stays untracked (build output), the delivered copy lives in `release/`.
+
+**The check (`scripts/check-identifiers.sh`, committed; reads the identity from `git config`, `$USER` and the host name at run time, so the script contains none of them; prints counts and file names, never the matched text):**
+
+| Look for | Tracked source | The binary |
+|---|---|---|
+| e-mail addresses, home paths (`/Users`, `/home`), cloud host name fragments, AWS ids, UUIDs, MAC addresses, keys and tokens, IPv6 | none | none (an early ad hoc search for host-name fragments matched only names of standard-library functions and a time format string, not anything of ours) |
+| the login name of the development machine, its host name, the e-mail local part and domain | none | none |
+| public IPv4 addresses | none: the only IPv4-shaped values are the server version `8.2.1.0` and four FAKE private addresses used as inputs of unit tests that prove redaction (reported as WARN) | none: 12 distinct IPv4-shaped strings, all standard-library constants (OIDs, the loopback address) |
+| host:port and credential-like text | placeholders (`host1.example:3000`, `seed-a:3000`) and one fake password in a config test (WARN) | none |
+| **the git author name, which is also the GitHub handle in the module path `github.com/<handle>/aerospike`** | **93 lines: `go.mod` (1) and the import paths of 42 Go files (92)** | **440 occurrences** (the module path is in every symbol name and in the build info) |
+| embedded build info | | `vcs.revision`, `vcs.time`, `vcs.modified=false`; built with `-trimpath`, so no build-machine paths |
+
+- **Finding and decision:** the handle is the one personal identifier in the source and the binary. The user chose to commit **the tested binary as it is** (checksum `422c22a5953c7e8c...`, built from commit `777dd5d`, identical to the file run on the cluster; `git diff 777dd5d HEAD` is empty for `cmd`, `internal`, `go.mod`, `go.sum`, `Makefile`) rather than rename the module (`example.com/recsvc`: 1 line of `go.mod` and 92 import lines) and rebuild. The check therefore runs with `--accept-module-handle`, which reports the handle as WARN, "accepted by decision"; without that option it FAILs.
+- **Not covered by the check, still true:** the git history carries two author identities (name and e-mail, 55 commits plus later ones): the commits of the development machine and one made on the client machine. Delivering the repository delivers the history; delivering only `release/` does not.
+- **Cost of a binary in git:** 12.5 MB in the history for good; the earlier push over HTTPS failed with HTTP 400 at 5.7 MB until `http.postBuffer` was raised or SSH used.
+- **Process bug found while writing the check script (fixed):** the first version reported a public IPv4 address that did not exist (the match output carried line-number prefixes, which broke the range test), listed the handle twice, and applied a case flag to the wrong command. Each run's output is checked against a direct `git grep` before it is believed.

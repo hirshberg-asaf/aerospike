@@ -1,6 +1,6 @@
 # Runbook: load and benchmark on the client machine
 
-All commands run on the client machine in the directory that holds the binary and `.env`.
+All commands run on the client machine in the directory that holds the binary and `.env`. The binary is either a fresh `make dist` build copied with `scp -J`, or the committed ready-to-run build `release/recsvc-linux-amd64` (verify it with `sha256sum -c release/SHA256SUMS`; it prints `777dd5d` for `version`). In the commands below the binary is called `recsvc-linux-amd64`.
 Load the environment in every new shell first:
 
     set -a; source .env; set +a

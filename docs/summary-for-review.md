@@ -17,13 +17,13 @@ to 1 hour stale; about 2.5 KB per user (views + preferences).
 Environment: 2-node Aerospike Enterprise 8.2 (build 8.2.1.0), AP mode, replication factor 2, namespace `ecom03`, device storage. One Linux
 client machine in the same AZ, reached through a bastion (nproc is **8**; the plan had said 4 vCPU; Intel Xeon Platinum 8488C; steal was
 0.0% in every run). No Aerospike on the development laptop (macOS): everything that touches the database runs on the client machine from a
-cross-compiled static Go binary, copied with `scp -J`. Aerospike's documentation site was not reachable from the development sandbox, so
+cross-compiled static Go binary, copied with `scp -J` (the delivered copy is committed in `release/`). Aerospike's documentation site was not reachable from the development sandbox, so
 client API facts were checked against the Go client v8.10.0 source and, for server settings, against the cluster's own info output.
 
 ## 2. The design (Model A) and the code
 - One record per user in set `users` (key int64): bin `prefs` (map, replaced as a whole) and bin `views` (ordered map, KEY_VALUE_ORDERED, item_id -> unix ms, at most 20 entries). One record per item in set `items`: bin `tags` (list of strings). Records never expire (no TTL).
 - Operations: `CreateUser` = put prefs only, CREATE_ONLY. `AddView` = ONE `Operate`, UPDATE_ONLY: map put, remove values older than now-7d, trim to the newest 20 (rank-range remove with INVERTED); it can never recreate a deleted user and never touches prefs. `SetPreferences` = put prefs only, UPDATE_ONLY (never a replace action). `GetUser` = Get of both bins, then client-side age filter, sort, cap 20. `GetTags` = one BatchGet. `DeleteUser` = durable delete. Profile read = one Get + one BatchGet.
-- Go repo: `cmd/recsvc` (subcommands check, demo, load, bench, verify, inspect, stats, version), `cmd/spike` (throwaway validation program, kept), `internal/{config,model,store,service,synth,metrics,loader,bench}`. `store` has the Aerospike implementation and an in-memory fake with the same semantics (all unit tests run against the fake, also with `-race`). Binaries are never committed (`dist/` is untracked).
+- Go repo: `cmd/recsvc` (subcommands check, demo, load, bench, verify, inspect, stats, version), `cmd/spike` (throwaway validation program, kept), `internal/{config,model,store,service,synth,metrics,loader,bench}`. `store` has the Aerospike implementation and an in-memory fake with the same semantics (all unit tests run against the fake, also with `-race`). Fresh builds go to `dist/` (untracked); one tested build, `release/recsvc-linux-amd64`, is committed for delivery (added at the end, at the user's request).
 - Address safety by construction: the Go client's `Error()` text embeds the node address, so every error is rendered through `SafeError`/`OpError` (result code only). The client also has a second error type for its sentinels (`ErrTimeout` ...) that `errors.As` does not match; found by a unit test and fixed.
 - Synthetic data: deterministic prefs where every document packs to exactly the same size, so `set_pref` never changes a record's size.
 

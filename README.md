@@ -26,8 +26,10 @@ verified (`docs/load-1m-output.txt`); the four benchmarks at that scale have bee
 
     make build lint test
 
-`make dist` cross-compiles the Linux binaries into `dist/` (git-ignored). Copy them to the
-client machine with `scp -J`, not through git. Configuration is environment variables
+**Ready-to-run build:** `release/recsvc-linux-amd64` is committed (static Linux x86-64, no Go needed; checksum in
+`release/SHA256SUMS`, instructions in `release/README.md`). It is the build that was tested on the cluster (commit 777dd5d).
+`make dist` cross-compiles fresh binaries into `dist/`, which stays git-ignored (build output); copy those to the
+client machine with `scp -J`. Configuration is environment variables
 only: copy `config/example.env` to `.env`, fill in the seed hosts by hand, then
 `set -a; source .env; set +a`.
 
